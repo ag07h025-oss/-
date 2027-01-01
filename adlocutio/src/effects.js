@@ -25,7 +25,7 @@ export function createEffects(scene) {
   let next = 0;
 
   const rings = Array.from({ length: 6 }, () => {
-    const m = new T.Mesh(new T.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffd887', transparent: true, depthWrite: false, fog: false }));
+    const m = new T.Mesh(new T.RingGeometry(0.94, 1, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffd887', transparent: true, depthWrite: false, fog: false }));
     m.visible = false;
     scene.add(m);
     return { m, t: 1 };
@@ -59,7 +59,7 @@ export function createEffects(scene) {
         if (!r.m.visible) continue;
         r.t += dt * 0.9;
         r.m.scale.setScalar(2 + r.t * 17);
-        r.m.material.opacity = Math.max(0, 0.75 * (1 - r.t));
+        r.m.material.opacity = Math.max(0, 0.55 * (1 - r.t));
         r.m.visible = r.t < 1;
       }
     },

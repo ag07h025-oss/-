@@ -97,7 +97,7 @@ export function createWorld(scene) {
   const grass = new T.InstancedMesh(merge(blades), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), N);
   const o = new T.Object3D();
   for (let i = 0; i < N; i++) {
-    o.position.set((Math.random() - 0.5) * 190, 0, 34 - Math.random() * 120);
+    o.position.set((Math.random() - 0.5) * 190, 0, 34 - Math.random() * 195);
     o.rotation.y = Math.random() * 6;
     o.scale.setScalar(0.6 + Math.random() * 1.1);
     o.updateMatrix();
@@ -108,7 +108,10 @@ export function createWorld(scene) {
 
   let warm = 0;
   return {
-    update(dt, t, target, camera) {
+    update(dt, t, target, camera, above) {
+      // 俯瞰では距離が伸びるぶん、霞を遠ざけて隊を見分けやすくする
+      scene.fog.near += ((above ? 110 : 30) - scene.fog.near) * Math.min(1, dt * 2);
+      scene.fog.far += ((above ? 330 : 260) - scene.fog.far) * Math.min(1, dt * 2);
       warm += (target - warm) * Math.min(1, dt * 0.9);
       const mix = (c, k) => c.lerpColors(MOOD[k][0], MOOD[k][1], warm);
       mix(scene.fog.color, 'fog');
@@ -116,7 +119,7 @@ export function createWorld(scene) {
       mix(hemi.color, 'sky');
       mix(shadowColor, 'shade');
       sun.intensity = 1.9 + warm * 1.4;
-      hemi.intensity = 2.7 - warm * 1.2;
+      hemi.intensity = (above ? 3 : 2.7) - warm * (above ? 0 : 1.2);
       uniforms.uWarm.value = warm;
       uniforms.uTime.value = t;
       sky.position.copy(camera.position);

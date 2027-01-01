@@ -102,6 +102,12 @@ export function createAudio() {
         tone({ from: 2100, to: 2900, gain: 0.06, length: 0.7, cutoff: 8000 });
       } else burst({ freq: 480, q: 0.8, gain: 0.5, decay: 0.35 });
     }),
+    // 拍に合った掲げ: 盾の一斉打ち
+    hit: ready((perfect, combo) => {
+      for (let i = 0; i < 7; i++) burst({ freq: 700 + Math.random() * 900, q: 2, gain: perfect ? 0.5 : 0.3, decay: 0.1, at: Math.random() * 0.03 });
+      if (perfect) tone({ from: 392 * 2 ** (Math.min(combo, 8) / 12), type: 'triangle', gain: 0.1, length: 0.35 });
+    }),
+    steel: ready(() => burst({ freq: 1200 + Math.random() * 3800, q: 6, gain: 0.16 + Math.random() * 0.16, decay: 0.14 })),
     clash: ready(() => {
       for (let i = 0; i < 26; i++) burst({ freq: 700 + Math.random() * 4200, q: 5, gain: 0.4, decay: 0.2, at: Math.random() ** 2 * 1.5 });
       tone({ from: 80, to: 30, gain: 0.9, length: 1.3 });

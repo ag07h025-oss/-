@@ -142,7 +142,7 @@ export function createRider(scene) {
   return {
     root,
     get gait() { return gait; },
-    update(dt, t, { x, z, heading, speed, turn, tool }) {
+    update(dt, t, { x, z, heading, speed, turn, tool, pump: thrust }) {
       const k = Math.min(1, speed / 11);
       gait += dt * (4 + speed * 0.72);
       root.position.set(x, 0, z);
@@ -167,10 +167,10 @@ export function createRider(scene) {
       if (tool) shown = tool;
       sword.visible = shown === 'sword';
       banner.visible = shown === 'banner';
-      const pump = raised * Math.sin(t * 5.5) * 0.09;
+      const pump = raised * (thrust * 0.5 + Math.sin(t * 2.6) * 0.04);
       arm.rotation.x = 0.35 + raised * 2.35 + pump;
       arm.rotation.z = 0.12 + raised * 0.14;
-      fore.rotation.x = 0.9 - raised * 0.6;
+      fore.rotation.x = 0.9 - raised * (0.35 + thrust * 0.5);
       const tilt = shown === 'sword' ? -0.55 * (1 - raised) - 0.28 * raised : -0.18;
       grip.rotation.x = tilt - arm.rotation.x - fore.rotation.x - man.rotation.x;
       grip.rotation.z = -arm.rotation.z;

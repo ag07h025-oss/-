@@ -18,6 +18,18 @@ export function createHud(units) {
       void c.offsetWidth;
       c.classList.add('on');
     },
+    judge(quality, combo) {
+      const j = $('judge');
+      j.textContent = quality ? `${quality === 'perfect' ? '見事' : '良し'}${combo > 1 ? ` ${combo}連` : ''}` : '拍を外した';
+      j.className = quality ? '' : 'miss';
+      void j.offsetWidth;
+      j.classList.add('on');
+    },
+    beat(left) {
+      const s = document.querySelector('.acts').style;
+      s.setProperty('--ring', (1 + left * 0.85).toFixed(3));
+      s.setProperty('--glow', (1 - left * 0.75).toFixed(2));
+    },
     tool(t) {
       for (const id of ['sword', 'banner']) $(id).setAttribute('aria-pressed', String(t === id));
     },
@@ -37,7 +49,7 @@ export function createHud(units) {
       $('rLatin').textContent = s.latin;
       $('rName').textContent = s.name;
       $('rText').textContent = s.text;
-      const rows = [['前進した隊', `${s.going} / ${s.total}`], ['足並み', `${s.order}%`], ['残り時間', `${s.time}秒`], ['得点', s.points]];
+      const rows = [['前進した隊', `${s.going} / ${s.total}`], ['足並み', `${s.order}%`], ['破った敵', `${s.broken} / ${s.foes}`], ['残った兵力', `${s.left}%`], ['得点', s.points]];
       $('rRows').replaceChildren(...rows.map(([k, v]) => {
         const d = document.createElement('div');
         const dt = document.createElement('dt');

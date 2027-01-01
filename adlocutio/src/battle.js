@@ -8,8 +8,8 @@ export const CHARGE_TIME = 8;
 export const LINE_HALF = SPACING * 4 + 7;
 
 export const TOOLS = {
-  sword: { radius: 14, rate: 0.29 },
-  banner: { radius: 27, rate: 0.13 },
+  sword: { radius: 14, rate: 0.19 },
+  banner: { radius: 27, rate: 0.088 },
 };
 // gain: 鼓舞の効きやすさ / decay: 1秒あたりの士気低下 / spread: 前進時に隣へ伝わる士気
 export const KINDS = {
@@ -23,17 +23,21 @@ const REAR = ['regular', 'recruit', 'regular', 'veteran', 'recruit', 'regular', 
 export function createBattle() {
   const make = (row) => (kind, i, all) => ({
     row, kind, x: (i - (all.length - 1) / 2) * SPACING, z: row * 16,
-    morale: 0.08 + ((i * 7 + row * 3) % 5) * 0.025, pending: 0, going: false, speed: 0, cheer: 0,
+    morale: 0.08 + ((i * 7 + row * 3) % 5) * 0.025, pending: 0, going: false, speed: 0, cheer: 0, str: 100, face: 0, home: Math.PI, routed: false,
   });
   const units = [...FRONT.map(make(0)), ...REAR.map(make(1))];
   units.forEach((u, i) => { u.id = i; });
   // 走り出してすぐ一隊が応え、遊び方が伝わるようにする
   units[0].morale = 0.4;
-  return { units, time: TIME_LIMIT, charging: 0, done: false, start: null };
+  const enemies = Array.from({ length: 12 }, (_, i) => ({
+    id: i, foe: true, kind: 'enemy', row: i < 9 ? 0 : 1, going: true, morale: 0.6, cheer: 0.5, speed: 0, str: 100, routed: false,
+    x: i < 9 ? (i - 4) * SPACING : (i - 10) * 40, z: i < 9 ? ENEMY_Z : ENEMY_Z - 14, face: Math.PI, home: 0,
+  }));
+  return { units, enemies, time: TIME_LIMIT, charging: 0, done: false, start: null, fight: null };
 }
 
 export const goingCount = (b) => b.units.filter((u) => u.going).length;
-export const canCharge = (b) => goingCount(b) >= 9;
+export const canCharge = (b) => goingCount(b) >= 11;
 
 // 操作がないときに騎手が寄っていく進路。まだ動かない隊の少し前を、前列から順に選ぶ
 export function laneZ(b, x) {
@@ -50,6 +54,20 @@ export function laneZ(b, x) {
   return sum / w - 5;
 }
 
+// 拍に合わせて掲げた瞬間の鼓舞。続けて合わせるほど強く響く
+export function pulse(b, rider, quality, combo) {
+  const tool = TOOLS[rider.tool];
+  if (!tool) return;
+  const power = (rider.tool === 'sword' ? 0.1 : 0.055) * (quality === 'perfect' ? 1.4 : 1) * (1 + Math.min(combo, 10) * 0.07);
+  for (const u of b.units) {
+    const d = Math.hypot(Math.max(0, Math.abs(u.x - rider.x) - 4), u.z - rider.z);
+    const near = Math.max(0, 1 - (d / (tool.radius * 1.15)) ** 2);
+    if (!near) continue;
+    u.cheer = 1;
+    if (!u.going) u.morale += power * KINDS[u.kind].gain * near ** 0.5;
+  }
+}
+
 export function step(b, dt, rider) {
   const gone = [];
   if (b.charging) {
@@ -61,6 +79,10 @@ export function step(b, dt, rider) {
       u.z = u.z0 + (end - u.z0) * p ** 1.35;
       u.speed = 2;
       u.cheer = 1;
+    }
+    for (const e of b.enemies) {
+      e.z = ENEMY_Z - e.row * 14 + (CLASH_Z - 3.5 - ENEMY_Z) * p ** 2;
+      e.speed = 1.8;
     }
     b.done = p >= 1;
     return gone;
@@ -118,14 +140,18 @@ export function beginCharge(b) {
 }
 
 const RANKS = [
-  [89, 'Triumphus', '凱旋', '全軍が一つの波となり、敵の戦列を打ち破った。'],
-  [68, 'Victoria', '勝利', '号令は届いた。敵は押され、ついに退いた。'],
-  [45, 'Pugna', '辛勝', '多くの血を流し、かろうじて踏みとどまった。'],
-  [-1, 'Clades', '敗走', '声の届かぬ隊は動かず、先陣は孤立した。'],
+  [84, 'Triumphus', '凱旋', '全軍が一つの波となり、敵の戦列を打ち破った。'],
+  [66, 'Victoria', '勝利', '号令は届いた。敵は押され、ついに退いた。'],
+  [-1, 'Pugna', '辛勝', '多くの血を流し、かろうじて踏みとどまった。'],
 ];
+// 鼓舞(50点)と会戦(50点)の合計。会戦に敗れたら点数によらず敗走
 export function score(b) {
   const { going, time, order } = b.start;
-  const points = Math.round((going / b.units.length) * 65 + order * 10 + Math.min(1, time / 30) * 25);
-  const [, latin, name, text] = RANKS.find((r) => points >= r[0]);
-  return { points, latin, name, text, going, total: b.units.length, order: Math.round(order * 100), time: Math.ceil(time) };
+  const { own, foes, over } = b.fight;
+  const left = own.reduce((s, u) => s + (u.routed ? 0 : u.str), 0) / (own.length * 100);
+  const broken = foes.filter((e) => e.routed).length;
+  const rally = (going / b.units.length) * 33 + order * 5 + Math.min(1, time / 30) * 12;
+  const points = Math.round(rally + (broken / foes.length) * 25 + left * 25);
+  const [, latin, name, text] = over === 'win' ? RANKS.find((r) => points >= r[0]) : [0, 'Clades', '敗走', '先陣は持ちこたえられず、軍旗は後方へ退いた。'];
+  return { points, latin, name, text, going, total: b.units.length, order: Math.round(order * 100), broken, foes: foes.length, left: Math.round(left * 100) };
 }

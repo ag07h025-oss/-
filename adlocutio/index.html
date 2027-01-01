@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>先陣の号令</title>
-<meta name="claude:search" content="古代ローマの3D騎馬ゲーム。将軍となって戦列の前を馬で駆け、剣か軍旗を掲げて味方を鼓舞すると、部隊が次々に前進を始める。夜明けの平原で数百人の兵が動く、スマホのタッチとPCのキーボード対応のアクション。Roman general cavalry rally game.">
+<meta name="claude:search" content="古代ローマの3D騎馬ゲーム。将軍となって戦列の前を馬で駆け、剣か軍旗を掲げて味方を鼓舞すると、部隊が次々に前進を始める。太鼓の拍に合わせると効果が増し、突撃後は俯瞰の会戦で各隊を指揮する。夜明けの平原で数百人の兵が動く、スマホのタッチとPCのキーボード対応のアクション。Roman general cavalry rally game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Shippori+Mincho+B1:wght@600;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -20,11 +20,27 @@
     <p><span>前進</span><b id="count">0</b></p>
   </div>
   <p id="call" role="status"></p>
-  <button id="charge" hidden>全軍突撃</button>
+  <button id="charge" hidden>全軍突撃<small>敵は12隊</small></button>
   <div class="acts">
+    <p id="judge"></p>
     <button id="turn" aria-label="馬を返す"><svg viewBox="0 0 48 48"><path d="M14 38V20a10 10 0 0 1 20 0v14m-8-8 8 9 8-9"/></svg><span>返す</span></button>
-    <button id="banner" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M24 4v40M11 10h26"/><path class="f" d="M13 11h22v19l-5-3-6 3-6-3-5 3z"/></svg><span>旗</span></button>
-    <button id="sword" aria-pressed="false"><svg viewBox="0 0 48 48"><path class="f" d="M24 3l4 7v20h-8V10z"/><path d="M14 31h20M24 31v10M21 43h6"/></svg><span>剣</span></button>
+    <button id="banner" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M24 4v40M11 10h26"/><path class="f" d="M13 11h22v19l-5-3-6 3-6-3-5 3z"/></svg><span>旗</span><i></i></button>
+    <button id="sword" aria-pressed="false"><svg viewBox="0 0 48 48"><path class="f" d="M24 3l4 7v20h-8V10z"/><path d="M14 31h20M24 31v10M21 43h6"/></svg><span>剣</span><i></i></button>
+  </div>
+</div>
+
+<div id="field">
+  <div id="tags" aria-hidden="true"></div>
+  <div class="war">
+    <p><span>味方</span><b id="ownLeft"></b></p>
+    <div><div id="scale"><i></i></div><p id="sun"></p></div>
+    <p><span>敵</span><b id="foeLeft"></b></p>
+  </div>
+  <p id="news" role="status"></p>
+  <p id="tip">隊をタップで選び、敵をタップで攻撃目標。ドラッグで将を動かすと、近くの隊が強くなる</p>
+  <div class="cmd">
+    <p><span id="who"></span><span id="pips" aria-label="采配"></span></p>
+    <div><button id="skip">結果へ</button><button id="wall">亀甲<small>守りを固める</small></button><button id="push">突撃<small>攻めを強める</small></button></div>
   </div>
 </div>
 
@@ -38,10 +54,11 @@
     <button id="start" class="big" disabled>読み込み中</button>
     <ul>
       <li><b>画面をドラッグ</b>左右で進路、上で疾走、下で並足</li>
+      <li><b>太鼓の拍で連打</b>輪が重なる瞬間に剣か旗を押す</li>
       <li><b>剣</b>近くの隊を一気に奮い立たせる</li>
       <li><b>旗</b>後列まで届き、士気の低下も防ぐ</li>
     </ul>
-    <p class="keys">PC: 矢印キーで移動、1 剣、2 旗、スペースで返す、Enterで突撃</p>
+    <p class="keys">PC: 矢印キーで移動、1 剣、2 旗、スペースで返す、Enterで突撃。会戦ではクリックかTabで隊を選び、1 突撃、2 亀甲</p>
     <details>
       <summary>史実メモと出典</summary>
       <p>将軍が兵に演説する「アドロクティオ」は、戦いの直前に士気を高めるためにも行われました。戦列を巡りながら短い言葉を叫んだという説もあります。<a href="https://imperiumromanum.pl/en/curiosities/adlocutio-speech-by-roman-leader-to-his-soldiers/">Imperium Romanum</a>、<a href="https://resolve.cambridge.org/core/journals/greece-and-rome/article/generals-prebattle-exhortation-in-graecoroman-warfare/AC279E52E84D4293A4BD704A6AF874AD">Greece &amp; Rome</a></p>
