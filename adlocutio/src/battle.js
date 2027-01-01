@@ -23,7 +23,7 @@ const REAR = ['regular', 'recruit', 'regular', 'veteran', 'recruit', 'regular', 
 export function createBattle() {
   const make = (row) => (kind, i, all) => ({
     row, kind, x: (i - (all.length - 1) / 2) * SPACING, z: row * 16,
-    morale: 0.08 + ((i * 7 + row * 3) % 5) * 0.025, pending: 0, going: false, speed: 0, cheer: 0, str: 100, face: 0, home: Math.PI, routed: false,
+    morale: 0.08 + ((i * 7 + row * 3) % 5) * 0.025, pending: 0, side: 0, roar: 0, hailed: 99, going: false, speed: 0, cheer: 0, str: 100, face: 0, home: Math.PI, routed: false,
   });
   const units = [...FRONT.map(make(0)), ...REAR.map(make(1))];
   units.forEach((u, i) => { u.id = i; });
@@ -68,6 +68,22 @@ export function pulse(b, rider, quality, combo) {
   }
 }
 
+// 剣か旗を掲げて隊の前に差しかかると、その隊が雄叫びで応える。応えた隊を返す
+export function hail(b, rider) {
+  const tool = TOOLS[rider.tool];
+  const out = [];
+  for (const u of b.units) {
+    const side = Math.sign(rider.x + rider.dir * 6 - u.x);
+    const passed = u.side && side !== u.side;
+    u.side = side;
+    if (!passed || !tool || Math.abs(u.z - rider.z) > tool.radius || u.hailed - b.time < 2.5) continue;
+    u.hailed = b.time;
+    u.roar = 1;
+    out.push(u);
+  }
+  return out;
+}
+
 export function step(b, dt, rider) {
   const gone = [];
   if (b.charging) {
@@ -103,11 +119,13 @@ export function step(b, dt, rider) {
     }
     const want = u.going ? 0.45 + near * 0.55 : near > 0 ? 0.25 + u.morale * 0.75 : Math.max(0, u.morale - 0.45) * 0.6;
     u.cheer += (want - u.cheer) * Math.min(1, dt * 3);
+    u.roar = Math.max(0, u.roar - dt / 1.6);
+    u.cheer = Math.max(u.cheer, Math.min(1.45, u.roar * 2));
   }
   for (const u of gone) {
     u.going = true;
     u.morale = 1;
-    u.cheer = 1;
+    u.roar = 1;
     for (const n of b.units) {
       if (n.going || Math.abs(n.x - u.x) > SPACING * 1.1) continue;
       // 一度に足さず少しずつ伝えると、前進が隣へ順に広がって見える

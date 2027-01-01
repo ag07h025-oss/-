@@ -1,3 +1,4 @@
+import { EARLY, LATE, good, notes, period, inWindow } from './rhythm.js';
 import { KINDS, LINE_HALF, TIME_LIMIT, canCharge, goingCount } from './battle.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,15 +21,28 @@ export function createHud(units) {
     },
     judge(quality, combo) {
       const j = $('judge');
-      j.textContent = quality ? `${quality === 'perfect' ? '見事' : '良し'}${combo > 1 ? ` ${combo}連` : ''}` : '拍を外した';
-      j.className = quality ? '' : 'miss';
+      const text = { perfect: '見事', good: '良し', early: '早い', late: '遅い' }[quality];
+      j.textContent = good(quality) && combo > 1 ? `${text} ${combo}連` : text;
+      j.className = good(quality) ? '' : 'miss';
       void j.offsetWidth;
       j.classList.add('on');
+      if (!good(quality)) return;
+      const m = $('mark');
+      m.classList.remove('hit');
+      void m.offsetWidth;
+      m.classList.add('hit');
     },
-    beat(left) {
-      const s = document.querySelector('.acts').style;
-      s.setProperty('--ring', (1 + left * 0.85).toFixed(3));
-      s.setProperty('--glow', (1 - left * 0.75).toFixed(2));
+    beat(r) {
+      // 2 拍ぶんの道のりを、印が枠まで流れる
+      const step = ($('lane').clientWidth - 34) / 2;
+      const px = step / period(r);
+      $('zone').style.cssText = `right:${34 - LATE * px}px;width:${(EARLY + LATE) * px}px`;
+      const dots = $('lane').querySelectorAll('s');
+      notes(r).forEach((n, i) => {
+        dots[i].style.transform = `translateX(${-n.left * step}px)`;
+        dots[i].style.opacity = n.hit ? 0 : n.left < 0 ? 1 + n.left * 3 : Math.min(1, (2.1 - n.left) * 4);
+      });
+      document.body.classList.toggle('now', inWindow(r));
     },
     tool(t) {
       for (const id of ['sword', 'banner']) $(id).setAttribute('aria-pressed', String(t === id));

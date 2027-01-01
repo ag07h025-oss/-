@@ -1,9 +1,10 @@
 import * as T from './three.js';
-import { createBattle, step, pulse, beginCharge, canCharge, score, goingCount, KINDS } from './battle.js';
+import { createBattle, step, pulse, hail, beginCharge, canCharge, score, goingCount, KINDS } from './battle.js';
 import { createRide, ride, roam, reverse } from './ride.js';
-import { createRhythm, advance, tap, untilBeat } from './rhythm.js';
+import { createRhythm, advance, tap, tempo, good } from './rhythm.js';
 import { beginFight, stepFight, command, order, ORDERS } from './skirmish.js';
 import { createField, ROMAN } from './field.js';
+import { createShouts } from './shout.js';
 import { createWorld } from './world.js';
 import { createArmy, clock } from './soldiers.js';
 import { createRider } from './rider.js';
@@ -35,6 +36,7 @@ export function boot() {
   const army = createArmy(scene, battle.units);
   const enemy = createArmy(scene, battle.enemies, true);
   const field = createField(scene, camera);
+  const shouts = createShouts(camera);
   const horse = createRider(scene);
   const fx = createEffects(scene);
   const audio = createAudio();
@@ -49,10 +51,11 @@ export function boot() {
     if (fresh) { hud.tool(tool); audio.draw(tool); }
     const combo = rhythm.combo;
     const quality = tap(rhythm);
+    if (quality === 'again') return;
     // 持ち替えた一手が拍を外れても、連続は切らない
-    if (!quality && fresh) { rhythm.combo = combo; return; }
+    if (!good(quality) && fresh) { rhythm.combo = combo; return; }
     hud.judge(quality, rhythm.combo);
-    if (!quality) return;
+    if (!good(quality)) return;
     pulse(battle, rider, quality, rhythm.combo);
     audio.hit(quality === 'perfect', rhythm.combo);
     if (quality === 'perfect') fx.ring(rider.x, rider.z);
@@ -82,6 +85,15 @@ export function boot() {
     setPhase('charge');
     input.release();
     for (let i = 0; i < 4; i++) setTimeout(() => audio.horn(i), i * 170);
+    for (let i = 0; i < 3; i++) setTimeout(() => audio.roar(1, 0.9 + i * 0.12, i * 0.6 - 0.6), 250 + i * 260);
+  }
+  const VOICE = { recruit: 1.22, regular: 1, veteran: 0.8 };
+  function roar(u, power) {
+    // 声は隊のいる側から聞こえるようにする
+    const side = Math.sin(rider.heading) * (u.x - rider.x) * -1 + Math.cos(rider.heading) * (u.z - rider.z);
+    audio.roar(power, VOICE[u.kind], Math.max(-0.7, Math.min(0.7, side / 14)));
+    shouts.add(u, power);
+    shake = Math.min(1, shake + power * 0.25);
   }
   const input = createInput({ sword: raise('sword'), banner: raise('banner'), turn: () => phase === 'ride' && reverse(rider), charge, push: give('push'), wall: give('wall'), skip, tap: tapField, next: () => phase === 'battle' && field.next(battle.fight) });
 
@@ -92,6 +104,7 @@ export function boot() {
     army.reset(battle.units);
     enemy.reset(battle.enemies);
     field.close();
+    shouts.clear();
     clashAt = overAt = 0;
     hud.hideResult();
     hud.tool(null);
@@ -166,6 +179,7 @@ export function boot() {
     }
     if (!gone.length) return;
     const u = gone[gone.length - 1];
+    roar(u, 1);
     const n = goingCount(battle);
     hud.call(n === battle.units.length ? '全軍、奮い立つ' : gone.length > 1 ? `${gone.length}隊、続けて前進` : `第${ROMAN[u.id]}隊 ${KINDS[u.kind].name}、前進`);
   }
@@ -175,6 +189,7 @@ export function boot() {
     const share = goingCount(battle) / battle.units.length;
     if (phase === 'ride') {
       ride(rider, battle, input, dt);
+      for (const u of hail(battle, rider)) roar(u, 0.3 + u.morale * 0.6);
       announce(step(battle, dt, rider));
       hud.update(battle, rider.x);
       if (battle.time <= 0) charge();
@@ -226,12 +241,13 @@ export function boot() {
     const still = phase === 'title' || phase === 'result' || (clashAt && phase === 'charge');
     horse.update(dt, t, still ? { ...rider, speed: 0, turn: 0, tool: phase === 'title' ? 'sword' : rider.tool } : rider);
 
-    advance(rhythm, dt, 5.2 + share * 3.4);
+    advance(rhythm, dt, tempo(share));
     clock.uTime.value = t;
     clock.uStride.value += dt * (battle.charging ? 12 : 7);
     clock.uBeat.value = rhythm.phase;
-    if (phase === 'ride' || phase === 'charge') hud.beat(untilBeat(rhythm));
-    const beat = Math.floor((clock.uBeat.value - Math.PI / 2) / (Math.PI * 2));
+    if (phase === 'ride' || phase === 'charge') hud.beat(rhythm);
+    // 出力の遅れの分だけ早く鳴らし、耳に届く瞬間を画面の打点にそろえる
+    const beat = Math.floor((clock.uBeat.value + audio.latency * rhythm.rate - Math.PI / 2) / (Math.PI * 2));
     if (beat !== lastBeat) {
       lastBeat = beat;
       if (phase === 'ride' || phase === 'charge' || phase === 'battle') audio.beat(0.15 + share * 0.85, beat % 4 === 0);
@@ -257,6 +273,7 @@ export function boot() {
     enemy.update(battle.enemies, dt, rider, fighting);
     fx.update(dt, renderer.domElement.height);
     moveCamera(dt);
+    shouts.update(dt);
     if (phase === 'battle') {
       camera.updateMatrixWorld();
       field.update(battle.fight, rider);

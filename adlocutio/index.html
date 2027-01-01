@@ -13,6 +13,7 @@
 <div id="touch"></div>
 <div id="stick" hidden><i></i></div>
 
+<div id="shouts" aria-hidden="true"></div>
 <div id="hud">
   <div class="top">
     <p><span>開戦まで</span><b id="time">60</b></p>
@@ -21,11 +22,11 @@
   </div>
   <p id="call" role="status"></p>
   <button id="charge" hidden>全軍突撃<small>敵は12隊</small></button>
+  <div id="lane" aria-hidden="true"><i id="zone"></i><s></s><s></s><s></s><i id="mark"></i><p id="judge"></p></div>
   <div class="acts">
-    <p id="judge"></p>
     <button id="turn" aria-label="馬を返す"><svg viewBox="0 0 48 48"><path d="M14 38V20a10 10 0 0 1 20 0v14m-8-8 8 9 8-9"/></svg><span>返す</span></button>
-    <button id="banner" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M24 4v40M11 10h26"/><path class="f" d="M13 11h22v19l-5-3-6 3-6-3-5 3z"/></svg><span>旗</span><i></i></button>
-    <button id="sword" aria-pressed="false"><svg viewBox="0 0 48 48"><path class="f" d="M24 3l4 7v20h-8V10z"/><path d="M14 31h20M24 31v10M21 43h6"/></svg><span>剣</span><i></i></button>
+    <button id="banner" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M24 4v40M11 10h26"/><path class="f" d="M13 11h22v19l-5-3-6 3-6-3-5 3z"/></svg><span>旗</span></button>
+    <button id="sword" aria-pressed="false"><svg viewBox="0 0 48 48"><path class="f" d="M24 3l4 7v20h-8V10z"/><path d="M14 31h20M24 31v10M21 43h6"/></svg><span>剣</span></button>
   </div>
 </div>
 
@@ -54,7 +55,7 @@
     <button id="start" class="big" disabled>読み込み中</button>
     <ul>
       <li><b>画面をドラッグ</b>左右で進路、上で疾走、下で並足</li>
-      <li><b>太鼓の拍で連打</b>輪が重なる瞬間に剣か旗を押す</li>
+      <li><b>太鼓の拍で連打</b>印が枠に入ったら剣か旗を押す</li>
       <li><b>剣</b>近くの隊を一気に奮い立たせる</li>
       <li><b>旗</b>後列まで届き、士気の低下も防ぐ</li>
     </ul>

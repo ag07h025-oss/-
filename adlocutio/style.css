@@ -42,10 +42,18 @@ body[data-phase=charge] :is(#turn,.top,#charge){visibility:hidden}
 .acts #turn{width:58px;height:58px;font-size:13px;border-width:2px;background:#2a1512b3}
 #turn svg{width:22px;height:22px}
 .acts button[aria-pressed=true]{background:var(--gold);color:#45130e;border-color:#fff6e6;transform:translateY(-6px)}
-.acts button{position:relative}
-.acts button i{position:absolute;inset:-3px;border:4px solid var(--ink);border-radius:50%;display:none;transform:scale(var(--ring,1));opacity:var(--glow,0);pointer-events:none}
-.acts button[aria-pressed=true] i{display:block}
-#judge{position:absolute;right:0;bottom:calc(100% + 34px);white-space:nowrap;font-weight:800;font-size:24px;line-height:1.1;color:var(--gold);opacity:0}
+#lane{position:absolute;left:var(--l);right:var(--r);bottom:calc(var(--b) + 100px);height:44px;border-radius:22px;background:linear-gradient(90deg,#2a151200,#2a1512b8 35%)}
+#zone{position:absolute;top:0;bottom:0;border-radius:10px;background:#f0c36859;border:2px solid var(--gold);transition:background .08s}
+#mark{position:absolute;right:32px;top:-5px;bottom:-5px;width:4px;border-radius:2px;background:var(--ink)}
+#lane s{position:absolute;right:18px;top:6px;width:32px;height:32px;border-radius:50%;background:var(--red);border:3px solid var(--ink)}
+.now #zone{background:#fff6e6d9}
+#mark::after{content:'';position:absolute;left:-28px;top:-3px;width:60px;height:60px;border-radius:50%;border:5px solid var(--gold);opacity:0}
+#mark.hit::after{animation:hit .4s ease-out}
+@keyframes hit{from{opacity:1;transform:scale(.5)}to{opacity:0;transform:scale(1.7)}}
+.now .acts button[aria-pressed=true],.now .acts:not(:has([aria-pressed=true])) :is(#sword,#banner){background:#fff;color:#8f1710;border-color:#fff;box-shadow:0 0 0 7px #fff6e68c}
+#shouts{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#shouts b{position:absolute;left:0;top:0;white-space:nowrap;font-weight:800;line-height:1;color:var(--ink);-webkit-text-stroke:5px #8f1710;paint-order:stroke fill}
+#judge{position:absolute;right:0;bottom:calc(100% + 8px);white-space:nowrap;font-weight:800;font-size:24px;line-height:1.1;color:var(--gold);opacity:0}
 #judge.on{animation:call .8s ease-out}
 #judge.miss{color:#e6dad4;font-size:17px}
 #charge small{display:block;font-size:13px;line-height:1.2}
@@ -78,7 +86,7 @@ body[data-phase=charge] :is(#turn,.top,#charge){visibility:hidden}
 .cmd small{display:block;font-size:13px;font-weight:600;white-space:nowrap}
 .cmd button:disabled{opacity:.5}
 #skip{min-height:48px;font-size:14px;border-width:2px;padding:4px 10px;background:#2a1512b3}
-#charge{position:absolute;left:50%;bottom:calc(var(--b) + 146px);transform:translateX(-50%);padding:10px 30px;min-height:58px;white-space:nowrap;font-weight:800;font-size:24px;border:3px solid var(--gold);border-radius:4px;background:var(--red)}
+#charge{position:absolute;left:50%;bottom:calc(var(--b) + 186px);transform:translateX(-50%);padding:10px 30px;min-height:58px;white-space:nowrap;font-weight:800;font-size:24px;border:3px solid var(--gold);border-radius:4px;background:var(--red)}
 
 #title{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;justify-content:space-between;gap:24px;
   padding:calc(var(--t) + 30px) var(--r) var(--b) var(--l);text-align:center;
@@ -111,7 +119,8 @@ body[data-phase=title] #mute{top:var(--t);bottom:auto;left:auto;right:var(--r)}
 @media(max-height:520px){
   #title{flex-direction:row;align-items:center;background:#2a151299}
   #title>div{flex:1}
-  #charge{bottom:var(--b)}
+  #lane{left:80px;right:calc(var(--r) + 262px);bottom:calc(var(--b) + 14px)}
+  #charge{left:80px;transform:none;bottom:calc(var(--b) + 72px);font-size:20px;padding:6px 20px}
   h1{font-size:44px}
   h2{font-size:38px}
   #tip{right:auto;left:76px;bottom:var(--b);max-width:min(300px,36vw);text-align:left;font-size:14px}

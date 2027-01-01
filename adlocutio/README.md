@@ -11,6 +11,7 @@
 
 - `src/battle.js` 士気・連鎖・採点のルール（描画に依存しない。難易度はここの定数で調整）
 - `src/rhythm.js` 太鼓の拍と判定
+- `src/shout.js` 雄叫びの文字
 - `src/skirmish.js` 突撃後の会戦のルール（描画に依存しない）
 - `src/field.js` 会戦の札・選択・目標の表示
 - `src/ride.js` 馬の動き
