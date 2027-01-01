@@ -110,6 +110,8 @@ export function createArmy(scene, units, atlases, foe = false) {
       const down = s.rank > u.str / 100;
       if (down) s.fall = Math.min(1, s.fall + dt * 2.2);
       else {
+        // 立て直した隊は本陣に並び直して現れる
+        if (s.fall > 0 || Math.hypot(s.x - u.x, s.z - u.z) > 40) { s.fall = 0; spot(u, s, s); }
         // 隊の移動に個人差のある遅れで追従させ、前進が波打って伝わるようにする
         const k = Math.min(1, dt * (fighting ? 5 : u.speed > 1 ? 9 : s.lag));
         spot(u, s, goal);

@@ -1,35 +1,66 @@
 import * as T from './three.js';
 import { KINDS } from './battle.js';
-import { strength, FIGHT_TIME, AURA } from './skirmish.js';
+import { strength, alive, FIGHT_TIME, AURA, SITES } from './skirmish.js';
+import { createForts } from './forts.js';
 
 const $ = (id) => document.getElementById(id);
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII'];
 const KANJI = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+const TASK = { follow: '続', hold: '守' };
+// ミニ地図に映す範囲(m)
+const MAP = { x: 78, top: -192, bottom: -44 };
 
-// 会戦の盤面: 隊の札、選択の輪、攻撃目標への矢印、将の影響範囲
+// 会戦の盤面: 隊と拠点の札、将の声の輪、ミニ地図
 export function createField(scene, camera) {
-  const flat = (geo, color, opacity) => {
-    const m = new T.Mesh(geo.rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, side: T.DoubleSide }));
-    m.visible = false;
-    scene.add(m);
-    return m;
-  };
-  const ring = flat(new T.RingGeometry(8.3, 9, 48), '#ffd887', 0.95);
-  const aura = flat(new T.RingGeometry(AURA - 0.5, AURA, 64), '#fff6e6', 0.55);
-  const shape = new T.Shape([[-0.55, 0], [-0.55, 0.8], [-1.5, 0.8], [0, 1], [1.5, 0.8], [0.55, 0.8], [0.55, 0]].map(([x, y]) => new T.Vector2(x, y)));
-  const arrow = flat(new T.ShapeGeometry(shape), '#ffd887', 0.8);
-  for (const m of [ring, aura, arrow]) m.position.y = 0.12;
-  for (let i = 0; i < 5; i++) $('pips').append(document.createElement('i'));
+  const aura = new T.Mesh(new T.RingGeometry(AURA - 0.6, AURA, 72).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffe3a0', transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+  aura.position.y = 0.12;
+  aura.visible = false;
+  scene.add(aura);
+  const forts = createForts(scene);
 
   let tags = new Map();
-  let picked = null;
+  let goal = null;
+  let shown = 0;
   const v = new T.Vector3();
-  const center = (u) => v.set(u.x + Math.sin(u.face) * 2.2, 0, u.z + Math.cos(u.face) * 2.2);
-  const usable = (u) => u && u.str > 0 && !u.routed;
   const name = (u) => (u.foe ? `敵${KANJI[u.id]}番隊` : `第${ROMAN[u.id]}隊`);
+  const map = $('map');
+  const g = map.getContext('2d');
+
+  function drawMap(f, general) {
+    const w = map.width;
+    const h = map.height;
+    const px = (o) => [(o.x / MAP.x / 2 + 0.5) * w, ((o.z - MAP.top) / (MAP.bottom - MAP.top)) * h];
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#2a1512c9';
+    g.fillRect(0, 0, w, h);
+    for (const s of f.sites) {
+      const [x, y] = px(s);
+      const r = s.main ? 15 : 11;
+      g.fillStyle = s.mine ? '#c5301f' : '#2f7f90';
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+      g.strokeStyle = s.take > 5 && Math.floor(f.time * 4) % 2 ? '#ffffff' : '#f0c368';
+      g.lineWidth = s.main ? 4 : 2;
+      g.strokeRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (const u of [...f.foes, ...f.own]) {
+      if (!alive(u)) continue;
+      const [x, y] = px(u);
+      g.fillStyle = u.foe ? '#8fe0f0' : '#ff8d70';
+      g.fillRect(x - 5, y - 4, 10, 8);
+    }
+    const [x, y] = px(general);
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(x, y, 6, 0, 7);
+    g.fill();
+    g.strokeStyle = '#ffe3a0';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(x, y, (AURA / MAP.x / 2) * w, 0, 7);
+    g.stroke();
+  }
 
   return {
-    get picked() { return usable(picked) ? picked : null; },
     name,
     news(text) {
       const n = $('news');
@@ -38,80 +69,85 @@ export function createField(scene, camera) {
       void n.offsetWidth;
       n.classList.add('on');
     },
-    open(f, x) {
+    open(f) {
       tags = new Map();
-      $('tags').replaceChildren(...[...f.own, ...f.foes].map((u) => {
+      goal = null;
+      const make = (o, text, color, cls = '') => {
         const d = document.createElement('div');
-        d.textContent = u.foe ? KANJI[u.id] : ROMAN[u.id];
-        d.style.setProperty('--c', u.foe ? '#245965' : KINDS[u.kind].color === '#d99a3a' ? '#9a6213' : KINDS[u.kind].color);
-        tags.set(u, { el: d, x: 0, y: 0 });
+        d.textContent = text;
+        d.style.setProperty('--c', color);
+        tags.set(o, { el: d, x: 0, y: 0, cls });
         return d;
-      }));
-      picked = [...f.own].sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0] || null;
+      };
+      $('tags').replaceChildren(
+        ...f.sites.map((s) => make(s, SITES.find((p) => p.id === s.id).name, '#2a1512', 'site')),
+        ...[...f.own, ...f.foes].map((u) => make(u, u.foe ? KANJI[u.id] : ROMAN[u.id], u.foe ? '#245965' : u.kind === 'recruit' ? '#9a6213' : KINDS[u.kind].color)),
+      );
+      forts.show(true);
       $('tip').classList.remove('off');
     },
     close() {
       $('tags').replaceChildren();
       tags.clear();
-      ring.visible = aura.visible = arrow.visible = false;
+      aura.visible = false;
+      forts.show(false);
     },
-    // 指の近くの隊を返す。札が小さくても押しやすいよう範囲で拾う
+    // 指の近くの敵か拠点を返す。札が小さくても押しやすいよう範囲で拾う
     at(x, y) {
       let best = null;
-      let low = 46;
-      for (const [u, t] of tags) {
-        const d = usable(u) ? Math.hypot(t.x - x, t.y - 12 - y) : Infinity;
-        if (d < low) { low = d; best = u; }
+      let low = 48;
+      for (const [o, t] of tags) {
+        if (t.el.hidden || !(t.cls || o.foe)) continue;
+        const d = Math.hypot(t.x - x, t.y - 12 - y);
+        if (d < low) { low = d; best = o; }
       }
       return best;
     },
-    pick(u) { picked = u; },
-    next(f) {
-      const list = f.own.filter(usable);
-      if (list.length) picked = list[(list.indexOf(picked) + 1) % list.length];
-    },
-    update(f, general) {
+    aim(o) { goal = o; shown = 2.5; },
+    update(f, general, dt, t) {
+      shown -= dt;
       const w = innerWidth;
       const h = innerHeight;
-      if (!usable(picked) && !f.over) picked = [...f.own].filter(usable).sort((a, b) => Math.hypot(a.x - general.x, a.z - general.z) - Math.hypot(b.x - general.x, b.z - general.z))[0] || null;
-      const aim = picked && (picked.order || picked.target);
-      for (const [u, t] of tags) {
-        center(u).setY(3.5).project(camera);
-        t.x = (v.x + 1) * w / 2;
-        t.y = (1 - v.y) * h / 2;
-        t.el.hidden = !usable(u) || v.z > 1;
-        t.el.style.transform = `translate(${t.x.toFixed(1)}px,${t.y.toFixed(1)}px)`;
-        t.el.style.setProperty('--s', u.str.toFixed(0));
-        t.el.className = [u === picked && 'sel', u === aim && 'aim', u.buff].filter(Boolean).join(' ');
+      let reached = 0;
+      for (const [o, tag] of tags) {
+        const site = tag.cls;
+        // 札は隊の後ろ側に置き、ぶつかり合う敵味方の札が重ならないようにする
+        if (site) v.set(o.x, 11.5, o.z);
+        else v.set(o.x + Math.sin(o.face) * 4, 3.5, o.z + Math.cos(o.face) * 4);
+        v.project(camera);
+        tag.x = (v.x + 1) * w / 2;
+        tag.y = (1 - v.y) * h / 2;
+        if (site) {
+          // 遠い拠点は画面の端に札を留め、方角を示しつつ目標に選べるようにする
+          tag.x = Math.max(54, Math.min(w - 150, tag.x));
+          tag.y = Math.max(h < 520 ? 112 : 142, Math.min(h - (h < 520 ? 110 : 190), tag.y));
+        }
+        const gone = (!site && !alive(o)) || v.z > 1 || tag.x < -40 || tag.x > w + 40;
+        if (tag.el.hidden !== gone) tag.el.hidden = gone;
+        const led = !site && !o.foe && !f.down && alive(o) && Math.hypot(o.x - general.x, o.z - general.z) < AURA;
+        if (led) reached += 1;
+        if (gone) continue;
+        tag.el.style.transform = `translate(${tag.x.toFixed(1)}px,${tag.y.toFixed(1)}px)`;
+        tag.el.style.setProperty('--s', site ? o.take.toFixed(0) : o.str.toFixed(0));
+        tag.el.className = [tag.cls, site && (o.mine ? 'mine' : 'foe'), led && 'led', o === goal && shown > 0 && 'aim', o.buff === 'push' && 'push'].filter(Boolean).join(' ');
+        if (!site && !o.foe) tag.el.dataset.task = TASK[o.task.type] || '攻';
       }
-      ring.visible = !!picked;
-      arrow.visible = !!aim && !picked?.engaged;
-      if (picked) {
-        center(picked);
-        ring.position.x = v.x;
-        ring.position.z = v.z;
-      }
-      if (arrow.visible) {
-        const dx = aim.x - picked.x;
-        const dz = aim.z - picked.z;
-        arrow.position.x = picked.x;
-        arrow.position.z = picked.z;
-        arrow.rotation.y = Math.atan2(-dx, -dz);
-        arrow.scale.z = Math.max(1, Math.hypot(dx, dz) - 2);
-      }
-      aura.visible = true;
+      aura.visible = !f.down;
       aura.position.x = general.x;
       aura.position.z = general.z;
+      forts.update(f.sites, t);
+      drawMap(f, general);
       const own = strength(f.own);
       const foe = strength(f.foes);
       $('ownLeft').textContent = Math.round(own * 5);
       $('foeLeft').textContent = Math.round(foe * 5);
       $('scale').firstElementChild.style.width = `${(own / (own + foe || 1)) * 100}%`;
-      $('sun').textContent = `残り ${Math.ceil(f.time)}秒`;
-      $('tip').classList.toggle('off', f.time < FIGHT_TIME - 8);
-      $('who').textContent = picked ? `${name(picked)} ${KINDS[picked.kind].name}` : '';
-      [...$('pips').children].forEach((p, i) => p.classList.toggle('on', f.points >= i + 1));
-      $('push').disabled = $('wall').disabled = f.points < 1 || !picked || !!f.over;
+      $('sun').textContent = `日没まで ${Math.ceil(f.time)}秒`;
+      $('tip').classList.toggle('off', f.time < FIGHT_TIME - 9);
+      $('who').textContent = f.down ? '将、負傷。手当て中' : reached ? `声の届く隊 ${reached}` : '声の届く隊なし';
+      $('hp').style.setProperty('--h', f.hp.toFixed(0));
+      $('hp').classList.toggle('low', f.hp < 45);
+      for (const id of ['follow', 'push', 'wall']) $(id).disabled = !reached || !!f.over;
     },
   };
 }

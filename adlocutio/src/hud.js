@@ -1,4 +1,5 @@
 import { EARLY, LATE, good, notes, period, inWindow } from './rhythm.js';
+import { speechReady } from './speech.js';
 import { KINDS, LINE_HALF, TIME_LIMIT, canCharge, goingCount } from './battle.js';
 
 const $ = (id) => document.getElementById(id);
@@ -44,10 +45,22 @@ export function createHud(units) {
       });
       document.body.classList.toggle('now', inWindow(r));
     },
+    // 妨害の知らせ。残り時間の帯を添え、終わるまで出し続ける
+    omen(now) {
+      const o = $('omen');
+      o.hidden = !now;
+      if (!now) return;
+      const [title, tip] = { arrows: ['矢の雨', '赤い輪を避けよ'], cry: ['敵の雄叫び', `拍で打ち返せ ${now.hits}/${now.need}`], waver: ['逃げ腰の隊', `${now.side}へ急ぎ、演説か拍で止めよ`] }[now.kind];
+      o.children[0].textContent = title;
+      o.children[1].textContent = tip;
+      o.children[2].style.width = `${Math.max(0, now.left / now.total) * 100}%`;
+    },
     tool(t) {
       for (const id of ['sword', 'banner']) $(id).setAttribute('aria-pressed', String(t === id));
     },
-    update(b, x) {
+    update(b, x, r) {
+      const ready = speechReady(b, r);
+      for (const id of ['glory', 'home', 'pay']) $(id).disabled = !ready;
       const time = Math.ceil(b.time);
       $('time').textContent = Math.min(TIME_LIMIT, time);
       $('time').classList.toggle('low', time <= 15);
@@ -57,13 +70,14 @@ export function createHud(units) {
       b.units.forEach((u, i) => {
         cells[i].style.setProperty('--m', u.morale.toFixed(2));
         cells[i].classList.toggle('go', u.going);
+        cells[i].classList.toggle('flee', !!u.waver);
       });
     },
     result(s) {
       $('rLatin').textContent = s.latin;
       $('rName').textContent = s.name;
       $('rText').textContent = s.text;
-      const rows = [['前進した隊', `${s.going} / ${s.total}`], ['足並み', `${s.order}%`], ['破った敵', `${s.broken} / ${s.foes}`], ['残った兵力', `${s.left}%`], ['得点', s.points]];
+      const rows = [['前進した隊', `${s.going} / ${s.total}`], ['響いた演説', `${s.right} / ${s.said}`], ['退けた妨害', `${s.beaten} / ${s.met}`], ['奪った拠点', `${s.taken} / 3`], ['破った敵', `${s.broken} / ${s.foes}`], ['残った兵力', `${s.left}%`], ['得点', s.points]];
       $('rRows').replaceChildren(...rows.map(([k, v]) => {
         const d = document.createElement('div');
         const dt = document.createElement('dt');

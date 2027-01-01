@@ -166,6 +166,11 @@ export function createAudio() {
     }),
     // スピーカーやイヤホンから実際に鳴るまでの遅れ(秒)
     get latency() { return ctx ? Math.min(0.3, ctx.outputLatency || ctx.baseLatency || 0) : 0; },
+    // 矢の雨: 風を切る音と、地面や盾に刺さる音
+    arrows: ready(() => {
+      for (let i = 0; i < 16; i++) burst({ freq: 2600 + Math.random() * 2600, q: 5, gain: 0.16, decay: 0.3, at: Math.random() * 0.8 });
+      for (let i = 0; i < 22; i++) burst({ freq: 300 + Math.random() * 500, q: 2, gain: 0.35, decay: 0.07, at: 0.85 + Math.random() * 0.35 });
+    }),
     clash: ready(() => {
       for (let i = 0; i < 26; i++) burst({ freq: 700 + Math.random() * 4200, q: 5, gain: 0.4, decay: 0.2, at: Math.random() ** 2 * 1.5 });
       tone({ from: 80, to: 30, gain: 0.9, length: 1.3 });

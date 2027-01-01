@@ -2,7 +2,11 @@ import * as T from './three.js';
 import { createBattle, step, pulse, hail, beginCharge, canCharge, score, goingCount, KINDS } from './battle.js';
 import { createRide, ride, roam, reverse } from './ride.js';
 import { createRhythm, advance, tap, tempo, good } from './rhythm.js';
-import { beginFight, stepFight, command, order, ORDERS } from './skirmish.js';
+import { speak, WORDS } from './speech.js';
+import { stepTrouble, answer } from './trouble.js';
+import { createVolley } from './volley.js';
+import { createMutters } from './mutters.js';
+import { beginFight, stepFight, command } from './skirmish.js';
 import { createField, ROMAN } from './field.js';
 import { createShouts } from './shout.js';
 import { createWorld, SUN_DIR } from './world.js';
@@ -50,6 +54,8 @@ export async function boot() {
   const enemy = createArmy(scene, battle.enemies, atlases, true);
   const field = createField(scene, camera);
   const shouts = createShouts(camera);
+  const mutters = createMutters(camera);
+  const volley = createVolley(scene);
   const horse = createRider(scene);
   const fx = createEffects(scene);
   const audio = createAudio();
@@ -70,21 +76,40 @@ export async function boot() {
     hud.judge(quality, rhythm.combo);
     if (!good(quality)) return;
     pulse(battle, rider, quality, rhythm.combo);
+    if (phase === 'ride') answer(battle, rider);
     audio.hit(quality === 'perfect', rhythm.combo);
     if (quality === 'perfect') fx.ring(rider.x, rider.z);
   };
   const give = (kind) => () => {
-    if (phase !== 'battle' || !command(battle.fight, field.picked, kind)) return;
-    field.news(`${field.name(field.picked)}、${ORDERS[kind].name}`);
-    audio.horn(kind === 'push' ? 3 : 0);
+    if (phase !== 'battle') return;
+    const n = command(battle.fight, rider, kind);
+    if (!n) return;
+    field.news(`${n}隊、${{ attack: '攻めよ', follow: '我に続け', hold: '守れ' }[kind]}`);
+    audio.horn({ attack: 3, follow: 1, hold: 0 }[kind]);
+    rider.pump = 1;
+  };
+  const say = (word) => () => {
+    if (phase !== 'ride') return;
+    const said = speak(battle, rider, word);
+    if (!said) return;
+    const { u, right } = said;
+    const lines = WORDS[word].call;
+    rider.pump = 1;
+    hud.call(right ? lines[Math.floor(Math.random() * lines.length)] : '言葉が響かない…');
+    if (!right) { audio.hoof(4); return; }
+    roar(u, 0.7);
+    fx.ring(u.x, u.z);
   };
   function tapField(x, y) {
     if (phase !== 'battle' || battle.fight.over) return;
     const u = field.at(x, y);
     if (!u) return;
-    if (!u.foe) field.pick(u);
-    else if (field.picked) { order(field.picked, u); field.news(`${field.name(field.picked)}、${field.name(u)}へ`); }
-    audio.hoof(4);
+    const n = command(battle.fight, rider, 'go', u);
+    if (!n) { field.news('声の届く隊がいない'); return; }
+    field.aim(u);
+    field.news(`${n}隊、${u.foe ? field.name(u) : u.name}へ`);
+    rider.pump = 1;
+    audio.horn(2);
   }
   function skip() {
     if (phase !== 'battle') return;
@@ -96,6 +121,9 @@ export async function boot() {
     rider.tool ||= 'sword';
     hud.tool(rider.tool);
     setPhase('charge');
+    hud.omen(null);
+    mutters.clear();
+    volley.hide();
     input.release();
     for (let i = 0; i < 4; i++) setTimeout(() => audio.horn(i), i * 170);
     for (let i = 0; i < 3; i++) setTimeout(() => audio.roar(1, 0.9 + i * 0.12, i * 0.6 - 0.6), 250 + i * 260);
@@ -108,7 +136,7 @@ export async function boot() {
     shouts.add(u, power);
     shake = Math.min(1, shake + power * 0.25);
   }
-  const input = createInput({ sword: raise('sword'), banner: raise('banner'), turn: () => phase === 'ride' && reverse(rider), charge, push: give('push'), wall: give('wall'), skip, tap: tapField, next: () => phase === 'battle' && field.next(battle.fight) });
+  const input = createInput({ sword: raise('sword'), banner: raise('banner'), turn: () => phase === 'ride' && reverse(rider), charge, push: give('attack'), follow: give('follow'), wall: give('hold'), glory: say('glory'), home: say('home'), pay: say('pay'), skip, tap: tapField });
 
   function begin() {
     battle = createBattle();
@@ -118,6 +146,9 @@ export async function boot() {
     enemy.reset(battle.enemies);
     field.close();
     shouts.clear();
+    mutters.clear();
+    volley.hide();
+    hud.omen(null);
     clashAt = overAt = 0;
     hud.hideResult();
     hud.tool(null);
@@ -164,10 +195,9 @@ export async function boot() {
       wantAim.set(rider.x + fx_ * 7, 1.5, rider.z + fz * 7 + (camera.aspect < 1 ? 2.6 : 4) * Math.abs(fx_));
     } else if (phase === 'battle' || phase === 'result') {
       // 縦画面は横幅が狭いので、より高くから将を追って見渡す
-      const high = camera.aspect < 1 ? 50 : 30;
-      const z = rider.z * 0.55 - 105 * 0.45;
-      wantEye.set(rider.x * 0.85, high, z + high * 1.1);
-      wantAim.set(rider.x * 0.85, 0, z + (camera.aspect < 1 ? 5 : -2));
+      const high = camera.aspect < 1 ? 44 : 30;
+      wantEye.set(rider.x, high, rider.z + high * 0.95);
+      wantAim.set(rider.x, 0, rider.z + (camera.aspect < 1 ? 0 : -3));
     } else {
       wantEye.set(rider.x + 7, 6.5, rider.z + 15);
       wantAim.set(rider.x - 1, 2, rider.z - 14);
@@ -199,6 +229,43 @@ export async function boot() {
     hud.call(n === battle.units.length ? '全軍、奮い立つ' : gone.length > 1 ? `${gone.length}隊、続けて前進` : `第${ROMAN[u.id]}隊 ${KINDS[u.kind].name}、前進`);
   }
 
+  // 会戦の出来事を知らせる
+  function report({ type, u, site }) {
+    if (type === 'rout') field.news(u.foe ? `${field.name(u)}、潰走` : `${field.name(u)}、退く`);
+    if (type === 'return') field.news(u.foe ? `${field.name(u)}が戻った。砦を奪え` : `${field.name(u)}、本陣で立て直す`);
+    if (type === 'raid') field.news(`${field.name(u)}、${site.name}へ迫る`);
+    if (type === 'down') { field.news('将、負傷。本陣へ運ばれた'); shake = 1; input.release(); }
+    if (type === 'up') field.news('将、馬上に戻る');
+    if (type === 'take') {
+      field.news(site.mine ? `${site.name}を奪った` : `${site.name}を奪われた`);
+      fx.ring(site.x, site.z);
+      if (site.mine) audio.roar(1, 1, 0);
+    }
+    if (type === 'take' || (type === 'rout' && u.foe)) audio.horn(2);
+  }
+  // 騎行中の妨害の始まりと結果を知らせる
+  function trouble(e) {
+    if (!e) return;
+    const { kind } = e.now;
+    if (e.type === 'start') {
+      if (kind === 'arrows') setTimeout(audio.arrows, 1900);
+      if (kind === 'cry') for (let i = 0; i < 3; i++) setTimeout(() => audio.roar(0.8, 0.66, i * 0.5 - 0.5), i * 180);
+      if (kind === 'waver') audio.horn(0);
+      return;
+    }
+    if (kind === 'arrows') {
+      for (let i = 0; i < 16; i++) fx.puff(e.now.x + (Math.random() - 0.5) * 16, 0.2, e.now.z + (Math.random() - 0.5) * 16, 1.6, 0.35);
+      if (e.struck) { shake = 1; rhythm.combo = 0; }
+      hud.call(e.struck ? '矢を浴び、馬が怯む' : e.shielded ? '旗のもと、盾で防いだ' : '矢の雨を避けた');
+    } else if (kind === 'cry') {
+      hud.call(e.ok ? '敵の雄叫びを打ち返した' : '敵の雄叫びに兵が怯む');
+      if (e.ok) for (let i = 0; i < 3; i++) audio.roar(0.9, 0.9 + i * 0.15, i * 0.5 - 0.5);
+    } else {
+      hud.call(e.ok ? '隊が踏みとどまった' : '隊が心を折られた');
+      if (e.ok) roar(e.now.u, 0.7);
+    }
+  }
+
   function tick(dt) {
     t += dt;
     const share = goingCount(battle) / battle.units.length;
@@ -206,7 +273,11 @@ export async function boot() {
       ride(rider, battle, input, dt);
       for (const u of hail(battle, rider)) roar(u, 0.3 + u.morale * 0.6);
       announce(step(battle, dt, rider));
-      hud.update(battle, rider.x);
+      trouble(stepTrouble(battle, dt, rider));
+      const now = battle.trouble.now;
+      if (now?.u) now.side = (now.u.x - rider.x) * rider.dir > 0 ? '前方' : '後方';
+      hud.omen(now);
+      hud.update(battle, rider.x, rider);
       if (battle.time <= 0) charge();
     } else if (phase === 'charge') {
       ride(rider, battle, input, dt);
@@ -222,18 +293,19 @@ export async function boot() {
           beginFight(battle, rhythm.hits);
           // 土煙と視点の切り替わりに合わせ、将を乱戦の中から味方の後ろへ移す
           rider.z = -89;
-          field.open(battle.fight, rider.x);
+          field.open(battle.fight);
           input.release();
           setPhase('battle');
-          field.news('会戦、隊を動かせ');
+          field.news('砦を奪い、敵の本陣を落とせ');
         }
       }
     } else if (phase === 'battle') {
       const f = battle.fight;
-      roam(rider, input, dt);
-      for (const u of stepFight(f, dt, rider)) {
-        field.news(u.foe ? `${field.name(u)}、潰走` : `${field.name(u)}、退く`);
-        if (u.foe) audio.horn(2);
+      if (!f.down) roam(rider, input, dt);
+      for (const e of stepFight(f, dt, rider)) {
+        report(e);
+        const u = e.type === 'rout' && e.u;
+        if (!u) continue;
         for (let i = 0; i < 10; i++) fx.puff(u.x + (Math.random() - 0.5) * 10, 0.5, u.z + (Math.random() - 0.5) * 8, 3, 0.4);
       }
       for (const u of f.own) {
@@ -289,9 +361,11 @@ export async function boot() {
     fx.update(dt, renderer.domElement.height);
     moveCamera(dt);
     shouts.update(dt);
+    volley.update(dt, phase === 'ride' ? battle.trouble.now : null);
+    if (phase === 'ride') { camera.updateMatrixWorld(); mutters.update(battle, rider); }
     if (phase === 'battle') {
       camera.updateMatrixWorld();
-      field.update(battle.fight, rider);
+      field.update(battle.fight, rider, dt, t);
     }
     const pitch = Math.asin(Math.max(0, camera.getWorldDirection(aimDir).y * -1));
     view.uHigh.value = pitch > 0.48 ? 1 : 0;

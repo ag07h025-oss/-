@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>先陣の号令</title>
-<meta name="claude:search" content="古代ローマの3D騎馬ゲーム。将軍となって戦列の前を馬で駆け、剣か軍旗を掲げて味方を鼓舞すると、部隊が次々に前進を始める。太鼓の拍に合わせると効果が増し、突撃後は俯瞰の会戦で各隊を指揮する。夜明けの平原でHD-2D風のドット絵の兵数百人が動く、スマホのタッチとPCのキーボード対応のアクション。Roman general cavalry rally game.">
+<meta name="claude:search" content="古代ローマの3D騎馬ゲーム。将軍となって戦列の前を馬で駆け、剣か軍旗を掲げて味方を鼓舞すると、部隊が次々に前進を始める。太鼓の拍と演説で士気を高め、矢の雨や敵の雄叫びをしのぐ。突撃後は将を走らせて隊に命じ、砦と敵の本陣を奪うリアルタイムの会戦になる。夜明けの平原でHD-2D風のドット絵の兵数百人が動く、スマホのタッチとPCのキーボード対応のアクション。Roman general cavalry rally game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Shippori+Mincho+B1:wght@600;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -14,6 +14,7 @@
 <div id="stick" hidden><i></i></div>
 
 <div id="shouts" aria-hidden="true"></div>
+<div id="mutters" aria-hidden="true"></div>
 <div id="hud">
   <div class="top">
     <p><span>開戦まで</span><b id="time">60</b></p>
@@ -21,7 +22,9 @@
     <p><span>前進</span><b id="count">0</b></p>
   </div>
   <p id="call" role="status"></p>
+  <p id="omen" role="alert" hidden><b></b><span></span><i></i></p>
   <button id="charge" hidden>全軍突撃<small>敵は12隊</small></button>
+  <div id="speech" aria-label="演説"><button id="glory">栄光</button><button id="home">故郷</button><button id="pay">報酬</button></div>
   <div id="lane" aria-hidden="true"><i id="zone"></i><s></s><s></s><s></s><i id="mark"></i><p id="judge"></p></div>
   <div class="acts">
     <button id="turn" aria-label="馬を返す"><svg viewBox="0 0 48 48"><path d="M14 38V20a10 10 0 0 1 20 0v14m-8-8 8 9 8-9"/></svg><span>返す</span></button>
@@ -37,11 +40,12 @@
     <div><div id="scale"><i></i></div><p id="sun"></p></div>
     <p><span>敵</span><b id="foeLeft"></b></p>
   </div>
+  <canvas id="map" width="180" height="210" aria-label="戦場の地図"></canvas>
   <p id="news" role="status"></p>
-  <p id="tip">隊をタップで選び、敵をタップで攻撃目標。ドラッグで将を動かすと、近くの隊が強くなる</p>
+  <p id="tip">ドラッグで馬を走らせ、金の輪に入った隊へ命じる。敵や砦をタップすると、そこへ攻め込む</p>
   <div class="cmd">
-    <p><span id="who"></span><span id="pips" aria-label="采配"></span></p>
-    <div><button id="skip">結果へ</button><button id="wall">亀甲<small>守りを固める</small></button><button id="push">突撃<small>攻めを強める</small></button></div>
+    <p><span id="who"></span><span id="hp" aria-label="将の体力"></span></p>
+    <div><button id="skip">結果へ</button><button id="wall">守れ<small>亀甲</small></button><button id="follow">続け<small>将と進む</small></button><button id="push">攻めよ<small>近くの敵へ</small></button></div>
   </div>
 </div>
 
@@ -57,16 +61,19 @@
       <li><b>画面をドラッグ</b>左右で進路、上で疾走、下で並足</li>
       <li><b>太鼓の拍で連打</b>印が枠に入ったら剣か旗を押す</li>
       <li><b>剣</b>近くの隊を一気に奮い立たせる</li>
-      <li><b>旗</b>後列まで届き、士気の低下も防ぐ</li>
+      <li><b>旗</b>後列まで届き、矢の雨からも守る</li>
+      <li><b>演説</b>兵のつぶやきに響く言葉を選ぶ</li>
+      <li><b>会戦</b>砦を奪い、敵の本陣を落とせば勝ち</li>
     </ul>
-    <p class="keys">PC: 矢印キーで移動、1 剣、2 旗、スペースで返す、Enterで突撃。会戦ではクリックかTabで隊を選び、1 突撃、2 亀甲</p>
+    <p class="keys">PC: 矢印キーで移動、1 剣、2 旗、QWEで演説、スペースで返す、Enterで突撃。会戦では1 攻めよ、2 続け、3 守れ、クリックで目標を指定</p>
     <details>
       <summary>史実メモと出典</summary>
       <p>将軍が兵に演説する「アドロクティオ」は、戦いの直前に士気を高めるためにも行われました。戦列を巡りながら短い言葉を叫んだという説もあります。<a href="https://imperiumromanum.pl/en/curiosities/adlocutio-speech-by-roman-leader-to-his-soldiers/">Imperium Romanum</a>、<a href="https://resolve.cambridge.org/core/journals/greece-and-rome/article/generals-prebattle-exhortation-in-graecoroman-warfare/AC279E52E84D4293A4BD704A6AF874AD">Greece &amp; Rome</a></p>
       <p>旗は横木に布を吊るすウェクシルムです。<a href="https://worldhistory.org/Roman_Standard">World History Encyclopedia</a></p>
       <p>当時は鐙がなく、四本の角がある鞍で体を支えました。<a href="https://www.worldhistory.org/Roman_Cavalry">World History Encyclopedia</a></p>
       <p>兵装は復元品と出土品の写真を見て描き起こしました。帯金の鎧は<a href="https://en.wikipedia.org/wiki/File:Roman_soldier_in_lorica_segmentata_1-cropped.jpg">復元装備の兵の写真</a>と<a href="https://en.wikipedia.org/wiki/Lorica_segmentata">Lorica segmentata</a>、兜は<a href="https://en.wikipedia.org/wiki/Imperial_helmet">Imperial helmet</a>、古参兵の盾は<a href="https://en.wikipedia.org/wiki/File:Ag-obj-5959-001-pub-large_(cropped).jpg">デュラ・エウロポス出土の盾</a>（<a href="https://en.wikipedia.org/wiki/Scutum">Scutum</a>）にならっています。この盾は帝政後期のもので、ほかの装備とは時代が異なります。</p>
-      <p>盾を打ち鳴らす動き、隊の人数や配置、兵種ごとの盾の色は演出です。出典の取得日: 2027年1月1日</p>
+      <p>会戦は、ゲームボーイアドバンスの『ナポレオン』（2001年）の、将を走らせて隊に命じ拠点を奪う遊び方を参考にしました。<a href="https://en.wikipedia.org/wiki/Napoleon_(video_game)">Wikipedia</a>、<a href="https://www.nintendo.co.jp/n08/anpj/g_gaiyo/index.html">任天堂</a></p>
+      <p>盾を打ち鳴らす動き、砦の配置、演説の言葉、隊の人数や配置、兵種ごとの盾の色は演出です。出典の取得日: 2027年1月1日</p>
     </details>
   </div>
 </main>

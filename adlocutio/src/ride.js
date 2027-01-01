@@ -4,7 +4,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // heading は 0 が +x(右)、-π/2 が敵側(-z)、-π が -x(左)。
 // この範囲だけで扱うと、折り返しは必ず敵側を回り、角度の回り込み処理も要らない
-export const createRide = () => ({ x: -LINE_HALF - 6, z: -5, heading: 0, dir: 1, speed: 3, turn: 0, tool: null, pump: 0 });
+export const createRide = () => ({ x: -LINE_HALF - 6, z: -5, heading: 0, dir: 1, speed: 3, turn: 0, tool: null, pump: 0, stun: 0 });
 
 export function reverse(r) { r.dir *= -1; }
 
@@ -33,8 +33,9 @@ export function ride(r, b, input, dt) {
   }
   if (r.x > LINE_HALF + 8) r.dir = -1;
   if (r.x < -LINE_HALF - 8) r.dir = 1;
-  const want = 11 + (input.drive > 0 ? input.drive * 5 : input.drive * 6);
-  r.speed += (want - r.speed) * Math.min(1, dt * 1.8);
+  r.stun = Math.max(0, r.stun - dt);
+  const want = r.stun ? 1.5 : 11 + (input.drive > 0 ? input.drive * 5 : input.drive * 6);
+  r.speed += (want - r.speed) * Math.min(1, dt * (r.stun ? 8 : 1.8));
   let goal = r.dir > 0 ? 0 : -Math.PI;
   if (Math.abs(input.steer) > 0.12) goal += input.steer * 0.8;
   else goal += clamp((laneZ(b, r.x + r.dir * 7) - r.z) * 0.09, -0.6, 0.6) * r.dir;
@@ -47,7 +48,7 @@ export function ride(r, b, input, dt) {
 // 会戦中は画面の向きのまま自由に動かせる
 export function roam(r, input, dt) {
   const l = Math.hypot(input.steer, input.drive);
-  const want = l > 0.15 ? Math.min(1, l) * 17 : 0;
+  const want = l > 0.15 ? Math.min(1, l) * 20 : 0;
   r.speed += (want - r.speed) * Math.min(1, dt * 4);
   r.turn = 0;
   if (want) {
@@ -57,5 +58,5 @@ export function roam(r, input, dt) {
     r.turn = clamp(turn, -1, 1);
   }
   r.x = clamp(r.x + Math.cos(r.heading) * r.speed * dt, -90, 90);
-  r.z = clamp(r.z + Math.sin(r.heading) * r.speed * dt, -160, -68);
+  r.z = clamp(r.z + Math.sin(r.heading) * r.speed * dt, -186, -52);
 }

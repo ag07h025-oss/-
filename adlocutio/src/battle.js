@@ -1,3 +1,6 @@
+import { prepare, stepSpeech } from './speech.js';
+import { createTrouble } from './trouble.js';
+
 // 描画に依存しない戦いのルール。数値の調整はここで行う
 export const SPACING = 15.5;
 export const TIME_LIMIT = 60;
@@ -8,8 +11,8 @@ export const CHARGE_TIME = 8;
 export const LINE_HALF = SPACING * 4 + 7;
 
 export const TOOLS = {
-  sword: { radius: 14, rate: 0.19 },
-  banner: { radius: 27, rate: 0.088 },
+  sword: { radius: 14, rate: 0.15 },
+  banner: { radius: 27, rate: 0.075 },
 };
 // gain: 鼓舞の効きやすさ / decay: 1秒あたりの士気低下 / spread: 前進時に隣へ伝わる士気
 export const KINDS = {
@@ -30,10 +33,11 @@ export function createBattle() {
   // 走り出してすぐ一隊が応え、遊び方が伝わるようにする
   units[0].morale = 0.4;
   const enemies = Array.from({ length: 12 }, (_, i) => ({
-    id: i, foe: true, kind: 'enemy', row: i < 9 ? 0 : 1, going: true, morale: 0.6, cheer: 0.5, speed: 0, str: 100, routed: false,
-    x: i < 9 ? (i - 4) * SPACING : (i - 10) * 40, z: i < 9 ? ENEMY_Z : ENEMY_Z - 14, face: Math.PI, home: 0,
+    id: i, foe: true, kind: 'enemy', row: i < 7 ? 0 : 1, going: true, morale: 0.6, cheer: 0.5, speed: 0, str: 100, routed: false,
+    // 前の 7 隊が突撃を受け、残りは砦と本陣を守る
+    x: i < 7 ? (i - 3) * 18 : [-46, 46, -9, 9, 0][i - 7], z: i < 7 ? ENEMY_Z : [-134, -134, -172, -172, -152][i - 7], face: Math.PI, home: 0,
   }));
-  return { units, enemies, time: TIME_LIMIT, charging: 0, done: false, start: null, fight: null };
+  return { units, enemies, time: TIME_LIMIT, charging: 0, done: false, start: null, fight: null, speech: prepare(units), trouble: createTrouble() };
 }
 
 export const goingCount = (b) => b.units.filter((u) => u.going).length;
@@ -58,7 +62,7 @@ export function laneZ(b, x) {
 export function pulse(b, rider, quality, combo) {
   const tool = TOOLS[rider.tool];
   if (!tool) return;
-  const power = (rider.tool === 'sword' ? 0.1 : 0.055) * (quality === 'perfect' ? 1.4 : 1) * (1 + Math.min(combo, 10) * 0.07);
+  const power = (rider.tool === 'sword' ? 0.066 : 0.038) * (quality === 'perfect' ? 1.4 : 1) * (1 + Math.min(combo, 10) * 0.07);
   for (const u of b.units) {
     const d = Math.hypot(Math.max(0, Math.abs(u.x - rider.x) - 4), u.z - rider.z);
     const near = Math.max(0, 1 - (d / (tool.radius * 1.15)) ** 2);
@@ -97,13 +101,15 @@ export function step(b, dt, rider) {
       u.cheer = 1;
     }
     for (const e of b.enemies) {
-      e.z = ENEMY_Z - e.row * 14 + (CLASH_Z - 3.5 - ENEMY_Z) * p ** 2;
+      if (e.row) continue;
+      e.z = ENEMY_Z + (CLASH_Z - 3.5 - ENEMY_Z) * p ** 2;
       e.speed = 1.8;
     }
     b.done = p >= 1;
     return gone;
   }
   b.time = Math.max(0, b.time - dt);
+  stepSpeech(b, dt);
   const tool = TOOLS[rider.tool];
   for (const u of b.units) {
     const kind = KINDS[u.kind];
@@ -119,11 +125,14 @@ export function step(b, dt, rider) {
     }
     const want = u.going ? 0.45 + near * 0.55 : near > 0 ? 0.25 + u.morale * 0.75 : Math.max(0, u.morale - 0.45) * 0.6;
     u.cheer += (want - u.cheer) * Math.min(1, dt * 3);
+    // 逃げ腰の隊は背を向けていき、立ち直ると向き直る
+    u.face += Math.max(-dt * 4, Math.min(dt * 0.35, (u.waver ? 2.6 : 0) - u.face));
     u.roar = Math.max(0, u.roar - dt / 1.6);
     u.cheer = Math.max(u.cheer, Math.min(1.45, u.roar * 2));
   }
   for (const u of gone) {
     u.going = true;
+    u.waver = false;
     u.morale = 1;
     u.roar = 1;
     for (const n of b.units) {
@@ -154,7 +163,8 @@ export function beginCharge(b) {
   const gap = front.length ? Math.max(...front) - Math.min(...front) : 45;
   b.start = { going: goingCount(b), time: b.time, order: Math.max(0, 1 - gap / 45) };
   b.charging = 1e-6;
-  for (const u of b.units) u.z0 = u.z;
+  for (const u of b.units) { u.z0 = u.z; u.face = 0; u.waver = false; }
+  b.trouble.now = null;
 }
 
 const RANKS = [
@@ -165,11 +175,12 @@ const RANKS = [
 // 鼓舞(50点)と会戦(50点)の合計。会戦に敗れたら点数によらず敗走
 export function score(b) {
   const { going, time, order } = b.start;
-  const { own, foes, over } = b.fight;
-  const left = own.reduce((s, u) => s + (u.routed ? 0 : u.str), 0) / (own.length * 100);
-  const broken = foes.filter((e) => e.routed).length;
+  const { own, foes, sites, over } = b.fight;
+  const taken = sites.slice(1).filter((s) => s.mine).length;
+  const left = own.reduce((s, u) => s + (u.routed ? 0 : u.str), 0) / (Math.max(1, own.length) * 100);
+  const broken = foes.filter((e) => e.routed || e.returned).length;
   const rally = (going / b.units.length) * 33 + order * 5 + Math.min(1, time / 30) * 12;
-  const points = Math.round(rally + (broken / foes.length) * 25 + left * 25);
+  const points = Math.round(rally + (taken / 3) * 18 + (broken / foes.length) * 12 + left * 20);
   const [, latin, name, text] = over === 'win' ? RANKS.find((r) => points >= r[0]) : [0, 'Clades', '敗走', '先陣は持ちこたえられず、軍旗は後方へ退いた。'];
-  return { points, latin, name, text, going, total: b.units.length, order: Math.round(order * 100), broken, foes: foes.length, left: Math.round(left * 100) };
+  return { points, latin, name, text, going, total: b.units.length, right: b.speech.right, said: b.speech.said, beaten: b.trouble.beaten, met: b.trouble.met, taken, order: Math.round(order * 100), broken, foes: foes.length, left: Math.round(left * 100) };
 }

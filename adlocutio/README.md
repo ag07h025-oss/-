@@ -11,9 +11,11 @@
 
 - `src/battle.js` 士気・連鎖・採点のルール（描画に依存しない。難易度はここの定数で調整）
 - `src/rhythm.js` 太鼓の拍と判定
+- `src/speech.js` 演説のルール / `src/mutters.js` 兵のつぶやきの吹き出し
+- `src/trouble.js` 敵の妨害のルール / `src/volley.js` 矢の雨の描画
 - `src/shout.js` 雄叫びの文字
-- `src/skirmish.js` 突撃後の会戦のルール（描画に依存しない）
-- `src/field.js` 会戦の札・選択・目標の表示
+- `src/skirmish.js` 会戦のルール。命令、砦と本陣の奪い合い、将の負傷（描画に依存しない）
+- `src/field.js` 会戦の札とミニ地図 / `src/forts.js` 砦と本陣の描画
 - `src/ride.js` 馬の動き
 - `src/game.js` 進行とカメラ
 - `src/figures.js` 兵装の 3D 原型。起動時に全方向・全動作のドット絵へ焼く
