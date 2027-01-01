@@ -1,4 +1,5 @@
 import * as T from './three.js';
+import { shadowState } from './pixel.js';
 
 // 円柱状の断面をつないで、馬の胴や首のような滑らかな形を作る。sections: [y, z, rx, ry]
 export function loft(sections, seg = 10, x = 0) {
@@ -60,24 +61,18 @@ export function merge(parts) {
 }
 
 export const SUN = new T.Vector3(-0.5, 0.42, -0.9).normalize();
-export const shadowColor = new T.Color('#4a3f2c');
+// 高さ 1m の物が地面に落とす影の向きと長さ [x, z]
+export const CAST = new T.Vector2(-SUN.x, -SUN.z).normalize().multiplyScalar(1.35);
 
-// 影は地面へ押しつぶした不透明の形で描く。シャドウマップよりスマホで軽く、重なっても濃くならない
-export function shadowMaterial(patch) {
-  const m = new T.MeshBasicMaterial({ side: T.DoubleSide });
-  m.color = shadowColor;
-  m.onBeforeCompile = (s) => {
-    patch?.(s);
-    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `
-      vec4 mvPosition = vec4(transformed, 1.0);
-      #ifdef USE_INSTANCING
-        mvPosition = instanceMatrix * mvPosition;
-      #endif
-      mvPosition = modelMatrix * mvPosition;
-      mvPosition.xz -= vec2(${(SUN.x / SUN.y).toFixed(3)}, ${(SUN.z / SUN.y).toFixed(3)}) * max(mvPosition.y, 0.0);
-      mvPosition.y = 0.03;
-      mvPosition = viewMatrix * mvPosition;
-      gl_Position = projectionMatrix * mvPosition;`);
-  };
-  return m;
+// 影は地面へ押しつぶした形で描く。シャドウマップよりスマホで軽い
+export function shadowMaterial() {
+  return new T.ShaderMaterial({
+    side: T.DoubleSide, ...shadowState,
+    vertexShader: `varying float vD; void main() {
+      vec4 p = modelMatrix * vec4(position, 1.0);
+      p.xz += vec2(${CAST.x.toFixed(4)}, ${CAST.y.toFixed(4)}) * max(p.y, 0.0);
+      p.y = 0.03; p = viewMatrix * p; vD = -p.z;
+      gl_Position = projectionMatrix * p; }`,
+    fragmentShader: 'varying float vD; void main() { gl_FragColor = vec4(.06, .035, .07, .5 * (1.0 - smoothstep(60.0, 200.0, vD))); }',
+  });
 }

@@ -9,18 +9,21 @@ export function createEffects(scene) {
   geo.setAttribute('position', new T.BufferAttribute(pos, 3));
   geo.setAttribute('aLook', new T.BufferAttribute(look, 2));
   const mat = new T.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uScale: { value: 600 }, uColor: { value: new T.Color('#c9a878') } },
+    transparent: true, depthWrite: false, uniforms: { uScale: { value: 600 }, uColor: { value: new T.Color('#d8b88a') } },
     vertexShader: `attribute vec2 aLook; varying float vA; uniform float uScale;
       void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vA = aLook.y; gl_PointSize = min(aLook.x * uScale / max(0.5, -p.z), 220.0); 
       // 地面との交差で四角く切れないよう、奥行きだけ手前へずらす
       gl_Position = projectionMatrix * p; vec4 q = projectionMatrix * vec4(p.xy, p.z + aLook.x * 1.2, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }`,
     fragmentShader: `varying float vA; uniform vec3 uColor;
-      void main() { float d = length(gl_PointCoord - .5) * 2.0; gl_FragColor = vec4(uColor, vA * pow(max(0.0, 1.0 - d), 1.4));
+      void main() { vec2 q = (floor(gl_PointCoord * 11.0) + .5) / 11.0; float d = length(q - .5) * 2.0;
+        float a = floor(pow(max(0.0, 1.0 - d), 1.1) * 4.0 + mod(floor(gl_PointCoord.x * 11.0) + floor(gl_PointCoord.y * 11.0), 2.0) * .5) / 4.0;
+        if (a <= 0.0) discard; gl_FragColor = vec4(uColor * (1.25 - q.y * .5), vA * a * .8);
       #include <colorspace_fragment>
       }`,
   });
   const points = new T.Points(geo, mat);
   points.frustumCulled = false;
+  points.renderOrder = 3;
   scene.add(points);
   let next = 0;
 

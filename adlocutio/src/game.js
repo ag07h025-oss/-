@@ -5,8 +5,11 @@ import { createRhythm, advance, tap, tempo, good } from './rhythm.js';
 import { beginFight, stepFight, command, order, ORDERS } from './skirmish.js';
 import { createField, ROMAN } from './field.js';
 import { createShouts } from './shout.js';
-import { createWorld } from './world.js';
+import { createWorld, SUN_DIR } from './world.js';
 import { createArmy, clock } from './soldiers.js';
+import { bakeAtlas } from './figures.js';
+import { createPost } from './post.js';
+import { view } from './sprites.js';
 import { createRider } from './rider.js';
 import { createEffects } from './effects.js';
 import { createAudio } from './audio.js';
@@ -15,8 +18,8 @@ import { createHud } from './hud.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function boot() {
-  const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+export async function boot() {
+  const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: false, stencil: false, powerPreference: 'high-performance' });
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(55, 1, 0.3, 900);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -32,9 +35,19 @@ export function boot() {
   let lastHoof = 0;
   let lastBeat = 0;
 
+  renderer.autoClear = true;
+  // 兵種ごとにドット絵を焼く。1 種ごとに画面へ制御を返し、進み具合を見せる
+  const atlases = {};
+  const kinds = ['recruit', 'regular', 'veteran', 'enemy'];
+  for (const [i, kind] of kinds.entries()) {
+    $('start').textContent = `兵を集めています ${i + 1} / ${kinds.length}`;
+    await new Promise((done) => { setTimeout(done, 30); });
+    atlases[kind] = bakeAtlas(renderer, kind);
+  }
+  const post = createPost(renderer);
   const world = createWorld(scene);
-  const army = createArmy(scene, battle.units);
-  const enemy = createArmy(scene, battle.enemies, true);
+  const army = createArmy(scene, battle.units, atlases);
+  const enemy = createArmy(scene, battle.enemies, atlases, true);
   const field = createField(scene, camera);
   const shouts = createShouts(camera);
   const horse = createRider(scene);
@@ -125,6 +138,7 @@ export function boot() {
   function resize() {
     renderer.setPixelRatio(ratio);
     renderer.setSize(innerWidth, innerHeight, false);
+    post.resize(renderer.domElement.width, renderer.domElement.height);
     camera.aspect = innerWidth / innerHeight;
     camera.fov = camera.aspect < 1 ? 66 : 50;
     camera.updateProjectionMatrix();
@@ -136,6 +150,7 @@ export function boot() {
   const aim = new T.Vector3();
   const wantEye = new T.Vector3();
   const wantAim = new T.Vector3();
+  const aimDir = new T.Vector3();
   let snap = true;
   function moveCamera(dt) {
     const fx_ = Math.cos(rider.heading);
@@ -149,10 +164,10 @@ export function boot() {
       wantAim.set(rider.x + fx_ * 7, 1.5, rider.z + fz * 7 + (camera.aspect < 1 ? 2.6 : 4) * Math.abs(fx_));
     } else if (phase === 'battle' || phase === 'result') {
       // 縦画面は横幅が狭いので、より高くから将を追って見渡す
-      const high = camera.aspect < 1 ? 62 : 38;
+      const high = camera.aspect < 1 ? 50 : 30;
       const z = rider.z * 0.55 - 105 * 0.45;
-      wantEye.set(rider.x * 0.85, high, z + high * 0.85);
-      wantAim.set(rider.x * 0.85, 0, z + (camera.aspect < 1 ? 7 : 4));
+      wantEye.set(rider.x * 0.85, high, z + high * 1.1);
+      wantAim.set(rider.x * 0.85, 0, z + (camera.aspect < 1 ? 5 : -2));
     } else {
       wantEye.set(rider.x + 7, 6.5, rider.z + 15);
       wantAim.set(rider.x - 1, 2, rider.z - 14);
@@ -278,7 +293,9 @@ export function boot() {
       camera.updateMatrixWorld();
       field.update(battle.fight, rider);
     }
-    world.update(dt, t, phase === 'title' ? 0.55 : battle.charging ? 1 : Math.min(1, 0.12 + share), camera, fighting);
+    const pitch = Math.asin(Math.max(0, camera.getWorldDirection(aimDir).y * -1));
+    view.uHigh.value = pitch > 0.48 ? 1 : 0;
+    world.update(dt, phase === 'title' ? 0.55 : battle.charging ? 1 : Math.min(1, 0.12 + share), camera, fighting, renderer.domElement.height);
   }
 
   let last = performance.now();
@@ -288,7 +305,8 @@ export function boot() {
     const raw = (now - last) / 1000;
     last = now;
     tick(Math.min(0.05, Math.max(0.001, raw)));
-    renderer.render(scene, camera);
+    horse.draw(renderer, camera);
+    post.render(scene, camera, { focus: camera.position.distanceTo(horse.root.position), above: !!battle.fight, warm: world.warm, sunDir: SUN_DIR });
     // 遅い端末では解像度を段階的に下げて滑らかさを優先する
     if (raw < 0.25) { slow += raw; frames += 1; }
     if (frames === 60) {

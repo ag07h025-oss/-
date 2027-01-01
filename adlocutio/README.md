@@ -16,7 +16,11 @@
 - `src/field.js` 会戦の札・選択・目標の表示
 - `src/ride.js` 馬の動き
 - `src/game.js` 進行とカメラ
-- `src/soldiers.js` / `src/rider.js` / `src/world.js` / `src/effects.js` 描画
+- `src/figures.js` 兵装の 3D 原型。起動時に全方向・全動作のドット絵へ焼く
+- `src/pixel.js` 3D をドット絵にする共通処理 / `src/sprites.js` ドット絵の板の描画
+- `src/scenery.js` 背景のドット絵 / `src/world.js` 空・地形・陣営・神殿跡
+- `src/post.js` HD-2D の仕上げ（ぼかし、光のにじみ、光芒）
+- `src/soldiers.js` / `src/rider.js` / `src/effects.js` 隊、将と馬、土煙
 - `src/audio.js` 効果音の合成
 - `src/input.js` / `src/hud.js` 操作と画面表示
 
