@@ -112,6 +112,29 @@ function scutumArt(field, motif) {
   });
 }
 
+// デュラ・エウロポス出土の盾にならう: 赤地、同心の四角い枠、上に鷲と月桂冠、下に獅子
+function duraArt() {
+  return canvas(80, 112, (g, w, h) => {
+    const frame = (x, y, color) => { g.fillStyle = color; g.fillRect(x, y, w - x * 2, h - y * 2); };
+    frame(0, 0, '#6b4a2b');
+    frame(2, 2, '#741d2b');
+    g.fillStyle = '#e8d3b0';
+    for (let y = 6; y < h - 6; y += 6) for (const x of [4, w - 6]) { g.fillRect(x, y, 2, 3); g.fillRect(x + (x < 9 ? 2 : -2), y + 3, 2, 2); }
+    frame(10, 27, '#e8d3b0');
+    frame(11, 28, '#2f3a36');
+    frame(15, 32, '#c39a4e');
+    g.fillStyle = '#4a3a2a';
+    for (let x = 17; x < w - 17; x += 4) for (const y of [34, h - 36]) g.fillRect(x, y, 2, 2);
+    for (let y = 36; y < h - 36; y += 4) for (const x of [17, w - 19]) g.fillRect(x, y, 2, 2);
+    frame(21, 38, '#232a2b');
+    frame(24, 41, '#d9cbae');
+    frame(25, 42, '#741d2b');
+    const draw = (rows, x0, y0, size, color) => { g.fillStyle = color; rows.forEach((r, y) => [...r].forEach((p, x) => p === '#' && g.fillRect(x0 + x * size, y0 + y * size, size, size))); };
+    draw(['##...........##', '####...#...####', '.#####.##.####.', '..###########..', '....#######....', '.....#####.....', '....##.#.##....'], w / 2 - 15, 8, 2, '#e6c27a');
+    draw(['.###.........', '######....#..', '.##########.#', '..#########.#', '..#########..', '..#.#...#.#..', '.##.#..##.#..'], w / 2 - 13, h - 23, 2, '#e0b878');
+  });
+}
+
 function gaulArt() {
   return canvas(64, 112, (g, w, h) => {
     g.fillStyle = '#2b6a78';
@@ -152,7 +175,9 @@ function head(put, j, helmet) {
     put(j, box(0.018, 0.155, 0.095, s * 0.113, 0.085, -0.045).rotateY(s * 0.12), metal, 1);
     put(j, box(0.022, 0.155, 0.014, s * 0.108, 0.085, -0.098), C.brass, 1);
     put(j, box(0.05, 0.02, 0.06, s * 0.155, 0.165, 0.005), C.brass, 1);
-    put(j, ball(0.017, 0.6, 1, 1, s * 0.126, 0.04, -0.06), C.brass, 1);
+    for (const [y, z] of [[0.035, -0.055], [0.12, -0.03]]) put(j, ball(0.017, 0.6, 1, 1, s * 0.126, y, z), C.brass, 1);
+    // 額の眉形の打ち出し
+    put(j, new T.TorusGeometry(0.045, 0.008, 4, 8, Math.PI * 0.8).rotateZ(0.3).translate(s * 0.06, 0.245, -0.145), '#6d757d', 1);
   }
 }
 
@@ -191,17 +216,33 @@ function segmentata(put, t) {
   for (let i = 0; i < 7; i++) {
     const w = 0.196 + i * 0.0047;
     put(t, loft([[0.01 + i * 0.053, 0, w + 0.01, 0.148], [0.049 + i * 0.053, 0, w + 0.004, 0.142]], 18), i % 2 ? '#a2abb3' : '#b9c1c7', 1);
-    for (const z of [-0.152, 0.152]) put(t, box(0.05, 0.018, 0.012, 0, 0.032 + i * 0.053, z), C.brass, 1);
+    // 前は左右一対の真鍮金具を革紐で結ぶ
+    for (const s of [-1, 1]) put(t, box(0.045, 0.022, 0.014, s * 0.042, 0.03 + i * 0.053, -0.154), C.brass, 1);
+    put(t, box(0.022, 0.05, 0.014, 0, 0.03 + i * 0.053, -0.152), '#2b1c18');
+    put(t, box(0.03, 0.05, 0.012, 0, 0.03 + i * 0.053, 0.15), '#4a4448');
   }
   put(t, loft([[0.37, 0, 0.225, 0.152], [0.45, 0, 0.19, 0.135], [0.49, 0, 0.13, 0.11]], 16), '#aeb7be', 1);
-  // 肩を包む 4 枚の湾曲板
+  // 幅広の肩板が外へ段々に張り出し、上端を花形の蝶番で留める
   for (const s of [-1, 1]) {
-    for (let k = 0; k < 4; k++) {
-      const g = new T.CylinderGeometry(0.142 - k * 0.008, 0.142 - k * 0.008, 0.05, 12, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
-      put(t, g.rotateZ(-s * k * 0.24).translate(s * (0.115 + k * 0.047), 0.385 - k * k * 0.011, 0), k % 2 ? '#98a1aa' : '#c0c8cd', 1);
+    for (let k = 0; k < 5; k++) {
+      const wide = 0.168 - k * 0.011;
+      const g = new T.CylinderGeometry(wide, wide, 0.092, 14, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
+      const edge = new T.CylinderGeometry(wide + 0.004, wide + 0.004, 0.012, 14, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).translate(s * 0.03, 0, 0);
+      const place = (p) => p.rotateZ(-s * (0.1 + k * 0.23)).translate(s * (0.1 + k * 0.05), 0.365 - k * k * 0.01, 0);
+      put(t, place(g), k % 2 ? '#aab3ba' : '#ccd3d8', 1);
+      put(t, place(edge), '#5d636b', 1);
     }
-    for (const z of [-0.145, 0.14]) put(t, ball(0.016, 1, 1, 0.6, s * 0.13, 0.36, z), C.brass, 1);
+    for (const z of [-0.165, 0.16]) {
+      for (const [dx, dy] of [[0, 0], [0.02, 0], [-0.02, 0], [0, 0.02], [0, -0.02]]) put(t, ball(0.013, 1, 1, 0.6, s * 0.115 + dx, 0.41 + dy, z), C.brass, 1);
+      put(t, ball(0.014, 1, 1, 0.6, s * 0.15, 0.33, z), C.brass, 1);
+    }
   }
+}
+
+// 肩から腰へ斜めに掛ける革帯
+function baldric(put, t) {
+  const g = new T.TorusGeometry(0.255, 0.02, 5, 28).scale(1, 1, 1.6).rotateY(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 1, 0.68);
+  put(t, g.rotateZ(0.98).translate(0.0, 0.2, 0), '#a8582b', 5);
 }
 
 function hamata(put, t) {
@@ -220,16 +261,16 @@ function belt(put, t) {
     put(t, box(0.05, 0.042, 0.012, 0, -0.008, 0).translate(0, 0, 0.215).rotateY(a).scale(1, 1, 0.75), i % 2 ? C.brass : C.iron, 1);
   }
   // 前に垂れる鋲打ちの帯
-  for (let i = -1.5; i <= 1.5; i++) {
-    put(t, box(0.034, 0.25, 0.012, i * 0.047, -0.16, -0.19), C.leather, 5);
-    for (let k = 0; k < 4; k++) put(t, box(0.022, 0.022, 0.012, i * 0.047, -0.07 - k * 0.055, -0.199), C.brass, 1);
-    put(t, ball(0.018, 1, 1.2, 0.5, i * 0.047, -0.295, -0.195), C.iron, 1);
+  for (let i = -2; i <= 2; i++) {
+    put(t, box(0.036, 0.32, 0.012, i * 0.043, -0.195, -0.222), '#6a3a20', 5);
+    for (let k = 0; k < 6; k++) put(t, box(0.022, 0.024, 0.014, i * 0.043, -0.06 - k * 0.051, -0.23), '#e3e6e6', 1);
+    put(t, ball(0.019, 1, 1.3, 0.5, i * 0.043, -0.365, -0.224), C.brass, 1);
   }
 }
 
-function skirt(put, t, color, length = 0.33) {
+function skirt(put, t, color, length = 0.42) {
   const seg = 20;
-  const g = loft([[0.03, 0, 0.19, 0.14], [-length * 0.5, 0, 0.215, 0.175], [-length, 0, 0.245, 0.205]], seg);
+  const g = loft([[0.03, 0, 0.19, 0.14], [-length * 0.5, 0, 0.215, 0.175], [-length, 0, 0.25, 0.21]], seg);
   const p = g.attributes.position;
   for (let i = seg; i < p.count; i++) {
     const k = i % 2 ? 1.06 : 0.93;
@@ -246,12 +287,13 @@ function roman(kind) {
   const look = {
     recruit: { tunic: '#b4683a', body: hamata, helmet: 'bronze' },
     regular: { tunic: C.cloth, body: segmentata, helmet: 'iron', crest: '#b3261b' },
-    veteran: { tunic: '#6a1f3c', body: segmentata, helmet: 'iron', crest: '#ece0c8', greaves: true, manica: true },
+    veteran: { tunic: '#7a1c2c', body: segmentata, helmet: 'iron', crest: '#ece0c8', greaves: true, manica: true },
   }[kind];
   const t = joint(0, 0.94, 0);
   skirt(put, t, look.tunic);
   look.body(put, t);
   belt(put, t);
+  baldric(put, t);
   put(t, new T.TorusGeometry(0.085, 0.034, 6, 12).rotateX(Math.PI / 2).scale(1, 0.9, 1).translate(0, 0.505, -0.005), kind === 'recruit' ? '#e0cfa6' : '#b8382a');
   // 腰の短剣
   put(t, box(0.045, 0.2, 0.03, -0.215, -0.11, -0.03), C.brass, 1);
@@ -277,7 +319,7 @@ function roman(kind) {
   put(pilum, cyl(0.017, 0.019, 1.28, 7, 0, -0.28, 0), C.wood);
   put(pilum, cyl(0.014, 0.022, 0.09, 6, 0, -0.95, 0), C.dark, 1);
   put(pilum, new T.CylinderGeometry(0.02, 0.042, 0.13, 4).translate(0, 0.4, 0), '#6d4726');
-  put(pilum, cyl(0.009, 0.012, 0.52, 6, 0, 0.7, 0), C.dark, 1);
+  put(pilum, cyl(0.017, 0.018, 0.56, 6, 0, 0.71, 0), C.dark, 1);
   put(pilum, new T.ConeGeometry(0.026, 0.12, 4).translate(0, 1.01, 0), '#dfe5e8', 1);
   const blade = joint(0, 0, 0, grip);
   put(blade, box(0.07, 0.44, 0.032, 0, 0.29, 0), '#e4eaec', 1);
@@ -295,10 +337,10 @@ function roman(kind) {
   put(left, loft([[0.03, 0, 0.072, 0.08], [-0.17, -0.01, 0.078, 0.085]], 10), look.tunic);
   put(left, loft([[-0.1, 0, 0.05, 0.055], [-0.26, -0.05, 0.043, 0.047], [-0.34, -0.24, 0.034, 0.036]], 9), C.skin);
   const shield = joint(-0.16, 1.0, 0, r.root);
-  put(shield, new T.CylinderGeometry(0.52, 0.52, 1.06, 14, 1, true, Math.PI - 0.74, 1.48).translate(0, -0.02, 0.15), '#ffffff', 3);
+  put(shield, new T.CylinderGeometry(0.43, 0.43, 1.06, 18, 1, true, Math.PI - 0.92, 1.84).translate(0, -0.02, 0.06), '#ffffff', 3);
   put(shield, box(0.17, 0.2, 0.02, 0, 0, -0.375), C.brass, 1);
   put(shield, ball(0.085, 1, 1, 0.85, 0, 0, -0.385), C.iron, 1);
-  const art = { recruit: scutumArt('#a86f1c', 'bolt'), regular: scutumArt('#9c1d14', 'bolt'), veteran: scutumArt('#4d1029', 'laurel') }[kind];
+  const art = { recruit: scutumArt('#a86f1c', 'bolt'), regular: scutumArt('#9c1d14', 'bolt'), veteran: duraArt() }[kind];
   return { ...r, t, h, legs, arm, fore, grip, shield, left, stowed: [handle], held: pilum, drawn: blade, art, lift: 0 };
 }
 
