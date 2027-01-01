@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>先陣の号令</title>
+<meta name="claude:search" content="古代ローマの3D騎馬ゲーム。将軍となって戦列の前を馬で駆け、剣か軍旗を掲げて味方を鼓舞すると、部隊が次々に前進を始める。夜明けの平原で数百人の兵が動く、スマホのタッチとPCのキーボード対応のアクション。Roman general cavalry rally game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Shippori+Mincho+B1:wght@600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-phase="title">
+<canvas id="view" aria-label="戦場"></canvas>
+<div id="touch"></div>
+<div id="stick" hidden><i></i></div>
+
+<div id="hud">
+  <div class="top">
+    <p><span>開戦まで</span><b id="time">60</b></p>
+    <div id="line" aria-hidden="true"><div id="front"></div><div id="rear"></div><i id="me"></i></div>
+    <p><span>前進</span><b id="count">0</b></p>
+  </div>
+  <p id="call" role="status"></p>
+  <button id="charge" hidden>全軍突撃</button>
+  <div class="acts">
+    <button id="turn" aria-label="馬を返す"><svg viewBox="0 0 48 48"><path d="M14 38V20a10 10 0 0 1 20 0v14m-8-8 8 9 8-9"/></svg><span>返す</span></button>
+    <button id="banner" aria-pressed="false"><svg viewBox="0 0 48 48"><path d="M24 4v40M11 10h26"/><path class="f" d="M13 11h22v19l-5-3-6 3-6-3-5 3z"/></svg><span>旗</span></button>
+    <button id="sword" aria-pressed="false"><svg viewBox="0 0 48 48"><path class="f" d="M24 3l4 7v20h-8V10z"/><path d="M14 31h20M24 31v10M21 43h6"/></svg><span>剣</span></button>
+  </div>
+</div>
+
+<main id="title">
+  <div>
+    <p class="latin" lang="la">Adlocutio</p>
+    <h1>先陣の号令</h1>
+    <p>戦列の前を駆け、沈んだ兵の心に火をつけよ。</p>
+  </div>
+  <div>
+    <button id="start" class="big" disabled>読み込み中</button>
+    <ul>
+      <li><b>画面をドラッグ</b>左右で進路、上で疾走、下で並足</li>
+      <li><b>剣</b>近くの隊を一気に奮い立たせる</li>
+      <li><b>旗</b>後列まで届き、士気の低下も防ぐ</li>
+    </ul>
+    <p class="keys">PC: 矢印キーで移動、1 剣、2 旗、スペースで返す、Enterで突撃</p>
+    <details>
+      <summary>史実メモと出典</summary>
+      <p>将軍が兵に演説する「アドロクティオ」は、戦いの直前に士気を高めるためにも行われました。戦列を巡りながら短い言葉を叫んだという説もあります。<a href="https://imperiumromanum.pl/en/curiosities/adlocutio-speech-by-roman-leader-to-his-soldiers/">Imperium Romanum</a>、<a href="https://resolve.cambridge.org/core/journals/greece-and-rome/article/generals-prebattle-exhortation-in-graecoroman-warfare/AC279E52E84D4293A4BD704A6AF874AD">Greece &amp; Rome</a></p>
+      <p>旗は横木に布を吊るすウェクシルムです。<a href="https://worldhistory.org/Roman_Standard">World History Encyclopedia</a></p>
+      <p>当時は鐙がなく、四本の角がある鞍で体を支えました。<a href="https://www.worldhistory.org/Roman_Cavalry">World History Encyclopedia</a></p>
+      <p>盾を打ち鳴らす動き、隊の人数や配置、盾の色分けは演出です。出典の取得日: 2027年1月1日</p>
+    </details>
+  </div>
+</main>
+
+<section id="result" hidden>
+  <p class="latin" id="rLatin" lang="la"></p>
+  <h2 id="rName"></h2>
+  <p id="rText"></p>
+  <dl id="rRows"></dl>
+  <button id="again" class="big">もう一度駆ける</button>
+</section>
+<button id="mute" aria-label="音を消す" aria-pressed="false"><svg viewBox="0 0 48 48"><path class="f" d="M8 19h8l11-9v28l-11-9H8z"/><path class="w" d="M33 17q6 7 0 14M38 12q11 12 0 24"/></svg></button>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
